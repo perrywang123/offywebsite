@@ -11,6 +11,7 @@ import { startCheckoutRecording } from "@/server/checkout-diagnostics/runtime";
 import { checkoutMetaReceipt, marketingCheckoutReference } from "@/server/meta/runtime";
 import { metaConfig } from "@/server/meta/config";
 import { recordCheckoutReady } from "@/server/meta/checkout";
+import { SHOPIFY_VARIANT_ID } from "@/lib/tote-gift";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,13 @@ const bodySchema = z.object({
   referralTicket: z.string().uuid().optional(),
   provider: z.enum(["stripe", "paypal", "shopify"]).optional(),
   items: z
-    .array(z.object({ code: z.string().min(1).max(200), quantity: z.number() }))
+    .array(
+      z.object({
+        code: z.string().min(1).max(200),
+        quantity: z.number(),
+        variantId: z.string().regex(SHOPIFY_VARIANT_ID).optional(),
+      }),
+    )
     .min(1)
     .max(50),
   locale: z.string().optional(),
@@ -71,7 +78,7 @@ export async function POST(request: Request) {
         }
       : undefined;
   const provider = resolveProvider(parsed.provider);
-  const items = parsed.items.map((i) => ({ code: i.code, quantity: clampQuantity(i.quantity) }));
+  const items = parsed.items.map((i) => ({ ...i, quantity: clampQuantity(i.quantity) }));
   const recording =
     provider.name === "shopify"
       ? startCheckoutRecording(

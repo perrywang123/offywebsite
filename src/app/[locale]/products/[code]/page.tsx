@@ -29,6 +29,8 @@ import { ProductBuyerPhotos } from "@/components/product/ProductBuyerPhotos";
 import { ProductDetailPhotos } from "@/components/product/ProductDetailPhotos";
 import { ProductGiftOffers } from "@/components/product/ProductGiftOffers";
 import { ProductLaunchCountdown } from "@/components/product/ProductLaunchCountdown";
+import { ToteGiftDetail } from "@/components/product/ToteGiftDetail";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
 
 export const dynamic = "force-dynamic";
 
@@ -63,8 +65,10 @@ export async function generateMetadata({
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; code: string }>;
+  searchParams?: Promise<{ variant?: string | string[] }>;
 }) {
   const { locale, code } = await params;
   // Shopify 改过 handle 的商品:旧 URL 发 308 到当前地址,而不是 404
@@ -87,6 +91,31 @@ export default async function ProductDetailPage({
     );
   const product = result.data;
   if (!product) notFound();
+  if (product.code === TOTE_GIFT_CODE && !product.isUpcoming) {
+    if (!product.toteGift)
+      return (
+        <div className="container-site section-y">
+          <CommerceUnavailable scene="product" heading="h1" />
+        </div>
+      );
+    const variant = (await searchParams)?.variant;
+    const initialVariantId =
+      typeof variant === "string"
+        ? product.toteGift.styles.find(({ id }) => id.split("/").at(-1) === variant)?.id
+        : undefined;
+    const description = product.descriptionBlocks?.[locale === "zh" ? "zh" : "en"] ?? [];
+    const giftCopy =
+      /^(?:🎁\s*)?(?:buy 3 offys, get 1 free tote bag|this listing is exclusively for customers purchasing 3 or more offys|one free tote bag per order|want to buy the tote bag on its own\?)/i;
+    return (
+      <ToteGiftDetail
+        key={initialVariantId}
+        gift={product.toteGift}
+        images={product.images}
+        initialVariantId={initialVariantId}
+        description={description.filter(({ text }) => !giftCopy.test(text))}
+      />
+    );
+  }
   const releaseAt = product.releaseAt ?? null;
   const serverNow = Date.now();
   const previewWithoutSeries = product.isUpcoming && product.series === "merch";

@@ -1,0 +1,147 @@
+.gallery [aria-roledescription="carousel"] {
+  aspect-ratio: 1;
+  background: #f3efeb;
+}
+
+.gallery [aria-current] {
+  border-color: var(--color-ink);
+}
+
+.gallery button {
+  height: 3.5rem;
+}
+
+.styleOption input:focus-visible + span {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.stylePicker {
+  container-type: inline-size;
+  min-inline-size: 0;
+  margin-top: 1.4rem;
+}
+
+.styleGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.styleOption {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.styleTile {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 44px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-cream-line);
+  border-radius: 0.65rem;
+  overflow: hidden;
+  outline: 1px solid transparent;
+  outline-offset: -2px;
+}
+
+.styleOption:hover .styleTile {
+  border-color: var(--color-brown-500);
+}
+
+.styleOption input:checked + .styleTile {
+  border-color: var(--color-ink);
+  outline-color: var(--color-ink);
+}
+
+.styleOption input:checked:focus-visible + .styleTile {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.styleImage {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 4.6;
+  background: #f3efeb;
+}
+
+.styleName {
+  display: grid;
+  align-content: center;
+  min-height: 2.55rem;
+  flex: 1;
+  padding: 0.25rem 0.12rem;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.check {
+  display: none;
+  position: absolute;
+  inset: 0.32rem 0.32rem auto auto;
+  width: 1.18rem;
+  height: 1.18rem;
+  border-radius: 50%;
+  place-content: center;
+  color: var(--color-cream);
+  background: var(--color-ink);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.styleOption input:checked + .styleTile .check {
+  display: grid;
+}
+
+@container (max-width: 20.5rem) {
+  .styleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .styleImage {
+    aspect-ratio: auto;
+    height: 5rem;
+  }
+
+  .styleName {
+    min-height: 2.05rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .styleGrid {
+    gap: 0.7rem;
+  }
+}
+
+@container (min-width: 26rem) {
+  .styleName {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (width < 768px) {
+  .styleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .styleImage {
+    aspect-ratio: auto;
+    height: clamp(7.5rem, 36vw, 10rem);
+  }
+
+  .styleName {
+    font-size: 0.875rem;
+    min-height: 2.55rem;
+    padding-inline: 0.4rem;
+  }
+}

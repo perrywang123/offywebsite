@@ -1,6 +1,11 @@
 import { cache } from "react";
 import type { Product, ProductSeries, Series, SeriesSlug } from "../../lib/catalog/types";
-import { MERCH_SERIES_SLUG, seriesList } from "../../lib/catalog/series";
+import {
+  coreSeriesSlugs,
+  MERCH_SERIES_SLUG,
+  seriesList,
+  seriesMap,
+} from "../../lib/catalog/series";
 import {
   fetchShopifyCollectionProducts,
   fetchShopifyCollections,
@@ -8,15 +13,9 @@ import {
   type ShopifyCollectionProductItem,
 } from "../shopify/catalog";
 import { fetchProductData } from "../shopify/products";
-import { CatalogUnavailableError } from "../shopify/storefront";
+import { CatalogUnavailableError, ShopifyCollectionNotFoundError } from "../shopify/storefront";
 
-/** Local routes/editorial assets are configuration; Shopify owns names, membership and commerce. */
-export const SERIES_SHOPIFY_HANDLE: Record<SeriesSlug, string> = {
-  "princess-lady": "frontpage",
-  "outdoor-sporty": "outdoor-sporty系列",
-  "playful-life": "趣味生活系列",
-};
-const slugs = Object.keys(SERIES_SHOPIFY_HANDLE) as SeriesSlug[];
+const seriesHandles = seriesList.map((series) => series.shopifyHandle);
 export type LiveProductInput = Pick<
   ShopifyCollectionProductItem,
   "handle" | "title" | "priceCents" | "currency" | "image" | "available"
@@ -67,18 +66,26 @@ export function toLiveProduct(
 export const getLiveSeriesList = cache(async (): Promise<Series[]> => {
   const remote = await fetchShopifyCollections();
   return seriesList.flatMap((config) => {
-    const s = remote.find((c) => c.handle === SERIES_SHOPIFY_HANDLE[config.slug]);
-    return s
-      ? [{ ...config, name: { en: s.title, zh: s.title }, ...(s.seo ? { seo: s.seo } : {}) }]
-      : [];
+    const collection = remote.find((c) => c.handle === config.shopifyHandle);
+    if (!collection) return [];
+    const description = collection.description.trim();
+    return [
+      {
+        slug: config.slug,
+        name: { en: collection.title, zh: collection.title },
+        tagline: config.tagline ?? { en: description, zh: description },
+        heroImage: config.heroImage ?? collection.image?.url ?? "/assets/hero/hero-brand.jpg",
+        ...(collection.seo ? { seo: collection.seo } : {}),
+      },
+    ];
   });
 });
 const collectionItems = cache((slug: SeriesSlug, country: string) =>
-  fetchShopifyCollectionProducts(SERIES_SHOPIFY_HANDLE[slug], country),
+  fetchShopifyCollectionProducts(seriesMap[slug].shopifyHandle, country),
 );
 export const getLiveMerchProducts = cache(async (country: string): Promise<Product[]> =>
-  (await fetchShopifyProductsOutsideCollections(Object.values(SERIES_SHOPIFY_HANDLE), country)).map(
-    (item, i) => toLiveProduct(item, MERCH_SERIES_SLUG, i * 10),
+  (await fetchShopifyProductsOutsideCollections(seriesHandles, country)).map((item, i) =>
+    toLiveProduct(item, MERCH_SERIES_SLUG, i * 10),
   ),
 );
 export const getLiveProductsBySeries = cache(
@@ -89,10 +96,21 @@ export const getLiveProductsBySeries = cache(
 );
 export const getLiveProducts = cache(async (country: string): Promise<Product[]> => {
   const groups = await Promise.all([
-    ...slugs.map((s) => getLiveProductsBySeries(s, country)),
+    ...seriesList.map(({ slug, seasonal }) => {
+      const products = getLiveProductsBySeries(slug, country);
+      if (!seasonal) return products;
+      return products.catch((error: unknown) => {
+        if (error instanceof ShopifyCollectionNotFoundError) return [];
+        throw error;
+      });
+    }),
     getLiveMerchProducts(country),
   ]);
-  return [...new Map(groups.flat().map((p) => [p.code, p])).values()];
+  const products = new Map<string, Product>();
+  for (const product of groups.flat()) {
+    if (!products.has(product.code)) products.set(product.code, product);
+  }
+  return [...products.values()];
 });
 export const getLiveNewLooksProducts = cache(
   async (
@@ -102,7 +120,7 @@ export const getLiveNewLooksProducts = cache(
   ): Promise<Product[]> => {
     const excluded = new Set(excludedHandles);
     const groups = await Promise.all(
-      slugs.map(async (slug) =>
+      coreSeriesSlugs.map(async (slug) =>
         (await collectionItems(slug, country))
           .filter((i) => i.available && !excluded.has(i.handle))
           .sort(
@@ -123,11 +141,13 @@ export const getLiveProductByCode = cache(
     const data = await fetchProductData(code, fetch, country);
     if (data === null) return undefined;
     const series =
-      slugs.find((slug) => data.collectionHandles.includes(SERIES_SHOPIFY_HANDLE[slug])) ??
+      seriesList.find((s) => data.collectionHandles.includes(s.shopifyHandle))?.slug ??
       MERCH_SERIES_SLUG;
     return {
       ...toLiveProduct({ ...data, handle: code, image: null }, series, 0),
       shopifyProductId: data.productId,
+      ...(data.collectionIds ? { shopifyCollectionIds: data.collectionIds } : {}),
+      ...(data.toteGift ? { toteGift: data.toteGift } : {}),
       description: { en: data.description, zh: data.description },
       descriptionBlocks: { en: data.descriptionBlocks, zh: data.descriptionBlocks },
       ...(data.seo ? { seo: data.seo } : {}),

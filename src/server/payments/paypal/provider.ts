@@ -20,6 +20,7 @@ import type {
 import { captureOrder, createOrder, getOrder, voidOrder } from "./client";
 import { amountMatches, assertCurrencyUsd, extractApproveUrl } from "./verify";
 import { publicPath } from "@/i18n/routing";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
 
 /** 拿不到访客国家时(未配置 geo 头/直接调用)回落的市场。 */
 const DEFAULT_MARKET_COUNTRY = env.SHOPIFY_MARKET_COUNTRY;
@@ -38,6 +39,8 @@ export class PayPalPaymentProvider implements PaymentProvider {
   }
 
   async createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult> {
+    if (input.items.some((item) => item.code === TOTE_GIFT_CODE || item.variantId !== undefined))
+      return { ok: false, status: 400, error: "invalid_items" };
     const validItems: { product: Product; quantity: number }[] = [];
     try {
       for (const item of input.items) {

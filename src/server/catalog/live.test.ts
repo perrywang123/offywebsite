@@ -16,6 +16,7 @@ import {
   fetchShopifyProductsOutsideCollections,
 } from "../shopify/catalog";
 import { fetchProductData } from "../shopify/products";
+import { ShopifyCollectionNotFoundError } from "../shopify/storefront";
 import { ShopifyPaymentProvider } from "../payments/shopify/provider";
 import {
   getLiveNewLooksProducts,
@@ -162,6 +163,28 @@ describe("getLiveSeriesList", () => {
     mockedCollections.mockRejectedValue(new Error("timeout"));
     await expect(getLiveSeriesList()).rejects.toThrow();
   });
+
+  it("uses the registered seasonal collection's live name, copy and cover URL", async () => {
+    const cover = "https://cdn.shopify.com/season.jpg";
+    mockedCollections.mockResolvedValue([
+      { handle: "featured", title: "FEATURED" },
+      { handle: "offy-bags", title: "OFFY BAGS" },
+      {
+        handle: "limited-christmas-edition",
+        title: "Shopify holiday collection",
+        description: "Two winter looks.",
+        image: { url: cover, width: 1105, height: 1424 },
+      },
+    ]);
+    expect(await getLiveSeriesList()).toEqual([
+      {
+        slug: "limited-christmas-edition",
+        name: { en: "Shopify holiday collection", zh: "Shopify holiday collection" },
+        tagline: { en: "Two winter looks.", zh: "Two winter looks." },
+        heroImage: cover,
+      },
+    ]);
+  });
 });
 
 describe("getLiveProductsBySeries", () => {
@@ -295,6 +318,7 @@ describe("getLiveProductsBySeries", () => {
 describe("getLiveProducts", () => {
   it("concatenates the live roster of all three series", async () => {
     mockedCollectionProducts.mockImplementation(async (handle: string) => {
+      if (handle === "limited-christmas-edition") return [];
       if (handle === "frontpage")
         return [
           {
@@ -339,6 +363,7 @@ describe("getLiveProducts", () => {
     // 老板决策:有系列的(公仔)全部靠前;贴纸/帆布包这类不属于任何系列的周边
     // 统一排在最后,组内按 Shopify createdAt 降序(数据层已按此排序)。
     mockedCollectionProducts.mockImplementation(async (handle: string) => {
+      if (handle === "limited-christmas-edition") return [];
       if (handle === "frontpage")
         return [
           {
@@ -402,13 +427,60 @@ describe("getLiveProducts", () => {
     });
   });
 
-  it("asks for the products outside the three tracked collection handles, in the visitor's market", async () => {
+  it("asks for the products outside all tracked collection handles, in the visitor's market", async () => {
     mockedCollectionProducts.mockResolvedValue([]);
     await getLiveProducts("HK");
     expect(mockedOutsideCollections).toHaveBeenCalledWith(
-      expect.arrayContaining(["frontpage", "outdoor-sporty系列", "趣味生活系列"]),
+      expect.arrayContaining([
+        "frontpage",
+        "outdoor-sporty系列",
+        "趣味生活系列",
+        "limited-christmas-edition",
+      ]),
       "HK",
     );
+  });
+
+  it("classifies the seasonal releases in both the catalog and product detail with the launch gate closed", async () => {
+    const releaseAt = new Date(Date.now() + 86_400_000).toISOString();
+    const launches = ["merry-offy", "snow-white"].map((handle) => ({
+      ...STICKER,
+      handle,
+      title: handle.toUpperCase(),
+      releaseAt,
+    }));
+    mockedCollectionProducts.mockImplementation(async (handle: string) =>
+      handle === "limited-christmas-edition" ? launches : [],
+    );
+    mockedProductData.mockResolvedValue({
+      ...launches[1],
+      images: [],
+      collectionHandles: ["limited-christmas-edition"],
+    });
+
+    const expected = { series: "limited-christmas-edition", isUpcoming: true, isAvailable: false };
+    expect(await getLiveProducts("GB")).toMatchObject([
+      { code: "merry-offy", ...expected },
+      { code: "snow-white", ...expected },
+    ]);
+    expect(await getLiveProductByCode("snow-white", "GB")).toMatchObject(expected);
+    expect(mockedCollectionProducts).toHaveBeenCalledWith("limited-christmas-edition", "GB");
+  });
+
+  it("omits a withdrawn seasonal collection, while seasonal query failures remain unavailable", async () => {
+    mockedCollectionProducts.mockImplementation(async (handle: string) => {
+      if (handle === "limited-christmas-edition") throw new ShopifyCollectionNotFoundError();
+      return [];
+    });
+    mockedOutsideCollections.mockResolvedValue([TOTE]);
+    expect(await getLiveProducts("US")).toMatchObject([{ code: TOTE.handle }]);
+    expect(mockedCollectionProducts).toHaveBeenCalledWith("limited-christmas-edition", "US");
+
+    mockedCollectionProducts.mockImplementation(async (handle: string) => {
+      if (handle === "limited-christmas-edition") throw new Error("timeout");
+      return [];
+    });
+    await expect(getLiveProducts("US")).rejects.toThrow("timeout");
   });
 
   it("rejects unavailable data: keeps the series roster intact and simply omits merch", async () => {

@@ -1,13 +1,12 @@
 import { cache } from "react";
 import type { Product } from "@/lib/catalog/types";
-import { seriesList } from "@/lib/catalog/series";
+import { coreSeriesSlugs } from "@/lib/catalog/series";
 import { fetchShopifyCollectionProducts } from "../shopify/catalog";
 import { getLiveNewLooksProducts, getLiveProductsBySeries } from "./live";
 import { getRegionalProducts } from "./regional";
 
 // Merchandising configuration only; never a primary product series.
 export const HOME_FEATURED_HANDLE = "featured";
-const seriesSlugs = seriesList.map((series) => series.slug);
 export interface HomeLooksData {
   source: "featured" | "newest";
   products: Product[];
@@ -18,7 +17,7 @@ export interface HomeLooksData {
 export const getHomeLooks = cache(async (country: string): Promise<HomeLooksData> => {
   const [regionalItems, groups, curated] = await Promise.all([
     getRegionalProducts(country, { requireComplete: true }),
-    Promise.all(seriesSlugs.map((slug) => getLiveProductsBySeries(slug, country))),
+    Promise.all(coreSeriesSlugs.map((slug) => getLiveProductsBySeries(slug, country))),
     fetchShopifyCollectionProducts(HOME_FEATURED_HANDLE, country).then(
       (items) => ({ ok: true as const, items }),
       () => ({ ok: false as const }),

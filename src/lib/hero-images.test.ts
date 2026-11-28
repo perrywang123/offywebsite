@@ -50,13 +50,17 @@ describe("series ↔ hero image mapping", () => {
 
   it("系列商品页:heroImage 指向该系列内容的图(编号图按内容表换算)", () => {
     for (const series of seriesList) {
+      if (!series.heroImage) continue;
       const content = NUMBERED_HERO_CONTENT[series.heroImage] ?? basename(series.heroImage);
       expect(content, `${series.slug} 的 heroImage`).toBe(SERIES_FILE[series.slug]);
     }
   });
 
   it("所有被引用的头图都真实存在(改名后不留死链)", () => {
-    const referenced = [...heroSlides.map((s) => s.image), ...seriesList.map((s) => s.heroImage)];
+    const referenced = [
+      ...heroSlides.map((s) => s.image),
+      ...seriesList.flatMap((s) => (s.heroImage ? [s.heroImage] : [])),
+    ];
     for (const url of new Set(referenced)) {
       expect(existsSync(publicFile(url)), `${url} 不存在`).toBe(true);
     }

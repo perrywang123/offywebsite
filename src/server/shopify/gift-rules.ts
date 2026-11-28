@@ -5,6 +5,7 @@ export const giftRuleIds = z.array(automaticGiftId).min(1).max(6);
 export const giftRulePath = "/api/internal/shopify/gift-rules";
 export const giftRuleSignature = "offy-gift-rules-v1:";
 export const giftRuleEndpoint = "http://admin:3000" + giftRulePath;
+export const TOTE_GIFT_RULE_ID = "gid://shopify/DiscountAutomaticNode/1698716287265";
 
 const productId = z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/);
 const variantId = z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/);
@@ -22,6 +23,7 @@ const positiveQuantity = z
 export const giftRuleSchema = z.object({
   id: automaticGiftId,
   minimum: positiveQuantity,
+  usesPerOrderLimit: positiveQuantity.optional(),
   qualifying: z.array(itemId).min(1).max(100),
   rewards: z.array(itemId).min(1).max(100),
 });
@@ -51,6 +53,7 @@ const discountSchema = z.object({
     status: z.literal("ACTIVE"),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }).nullable(),
+    usesPerOrderLimit: positiveQuantity.nullish(),
     context: z.object({ __typename: z.literal("DiscountBuyerSelectionAll") }),
     customerBuys: z.object({
       isOneTimePurchase: z.literal(true),
@@ -98,6 +101,7 @@ const query = /* GraphQL */ `
             status
             startsAt
             endsAt
+            usesPerOrderLimit
             context { __typename }
             customerBuys {
               isOneTimePurchase
@@ -134,11 +138,13 @@ export async function readGiftRules(
     for (const node of nodes) {
       const value = discountSchema.safeParse(node).data;
       if (!value || !batch.includes(value.id)) continue;
-      const { startsAt, endsAt, customerBuys, customerGets } = value.automaticDiscount;
+      const { startsAt, endsAt, usesPerOrderLimit, customerBuys, customerGets } =
+        value.automaticDiscount;
       if (Date.parse(startsAt) > now || (endsAt && Date.parse(endsAt) <= now)) continue;
       const rule = giftRuleSchema.safeParse({
         id: value.id,
         minimum: customerBuys.value.quantity,
+        ...(usesPerOrderLimit == null ? {} : { usesPerOrderLimit }),
         qualifying: selectorIds(customerBuys.items),
         rewards: selectorIds(customerGets.items),
       }).data;

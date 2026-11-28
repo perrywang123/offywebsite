@@ -21,8 +21,7 @@ export const searchCopy: Record<string, SearchCopy> = {
   },
   "/collections": {
     title: "OFFY Plush Doll Collections & Series | is.offy",
-    description:
-      "Explore Princess, Streetwear and Dress-up: three sides of OFFY, with curly hair, statement glasses and a style to match your mood.",
+    description: "Explore OFFY plush doll collections, from signature styles to limited editions.",
   },
   "/collections/princess-lady": {
     title: "Princess Series Plush Bag Charms | is.offy",
@@ -112,10 +111,16 @@ export function productSearchCopy(
   };
 }
 
-export function seriesSearchCopy(series: Pick<Series, "slug" | "seo">): SearchCopy {
+export function seriesSearchCopy(
+  series: Pick<Series, "slug" | "seo" | "name" | "tagline">,
+): SearchCopy {
   const fallback = searchCopy[`/collections/${series.slug}`];
+  const title = series.seo?.title?.trim();
   return {
-    title: series.seo?.title?.trim() ? branded(series.seo.title.trim()) : fallback.title,
-    description: series.seo?.description?.trim() || fallback.description,
+    title: title ? branded(title) : (fallback?.title ?? branded(series.name.en)),
+    description:
+      series.seo?.description?.trim() ||
+      fallback?.description ||
+      summary(series.tagline.en || `Explore ${series.name.en} from OFFY.`),
   };
 }

@@ -152,6 +152,27 @@ describe("NewsGrid (editorial layout, data-driven: href + image + copy)", () => 
     expect(screen.getByText("Fashion Lifestyle")).toBeInTheDocument();
   });
 
+  it("shares full-card capsule sizing between preview and standard cards at all widths", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <NewsGrid
+          feature={feature}
+          items={[{ ...items[0], launch: { releaseAt: null, serverNow: 0 } }, ...items.slice(1)]}
+          texts={texts}
+          locale="en"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const preview = screen.getByText("Everyday cute").parentElement;
+    const standard = screen.getByText("Weekend outing").parentElement;
+    for (const capsule of [preview, standard]) {
+      expect(capsule).toHaveClass("w-[92%]", "h-[max(2rem,13.4cqh)]", "bottom-[8.4cqh]");
+      expect(capsule?.closest("a")).toHaveStyle("container-type: size");
+    }
+    expect(preview?.className).toBe(standard?.className);
+  });
+
   it("keeps the full-card link and configured images for timed and undated previews", () => {
     const serverNow = Date.UTC(2026, 11, 15);
     const releaseAt = "2026-12-18T14:30:00.000Z";

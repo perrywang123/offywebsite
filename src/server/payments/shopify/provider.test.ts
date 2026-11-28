@@ -33,6 +33,120 @@ const soldOut = (code: string, variantId: string): Product => ({
   shopifyVariantId: variantId,
 });
 
+describe("illustrated tote gift checkout", () => {
+  const toteCode = "offy-illustrated-tote-bag";
+  const first = "gid://shopify/ProductVariant/501";
+  const chosen = "gid://shopify/ProductVariant/502";
+  const qualifyingCollection = "gid://shopify/Collection/791";
+  const reward = { code: toteCode, variantId: chosen, quantity: 1 };
+  const buy = { code: "mint-breeze", quantity: 3 };
+  const rule = {
+    id: "gid://shopify/DiscountAutomaticNode/1698716287265",
+    minimum: 3,
+    usesPerOrderLimit: 1,
+    qualifying: [qualifyingCollection],
+    rewards: [first, chosen],
+  };
+  const tote: Product = {
+    ...soldOut(toteCode, first),
+    isAvailable: true,
+    priceCents: 0,
+    shopifyProductId: "gid://shopify/Product/712",
+    toteGift: {
+      optionName: "Style",
+      styles: [first, chosen].map((id) => ({
+        id,
+        name: id,
+        available: true,
+        image: null,
+        priceCents: 0,
+        currency: "USD",
+      })),
+    },
+  };
+  const doll = {
+    ...soldOut(buy.code, MOTARO_VARIANT),
+    isAvailable: true,
+    shopifyCollectionIds: [qualifyingCollection],
+  };
+
+  async function submit(
+    items: Array<{ code: string; quantity: number; variantId?: string }>,
+    activeRule: typeof rule | undefined = rule,
+    droppedId?: string,
+  ) {
+    const createCart = vi.fn(async (lines: { merchandiseId: string; quantity: number }[]) => ({
+      id: "gid://shopify/Cart/test",
+      checkoutUrl: "https://example.com/checkout",
+      lines: {
+        nodes: lines
+          .filter(({ merchandiseId }) => merchandiseId !== droppedId)
+          .map(({ merchandiseId, quantity }) => ({ merchandise: { id: merchandiseId }, quantity })),
+        pageInfo: { hasNextPage: false },
+      },
+    }));
+    const provider = new ShopifyPaymentProvider({
+      createCart,
+      configured: () => true,
+      readToteGiftRule: async () => activeRule,
+    });
+    let result: Awaited<ReturnType<ShopifyPaymentProvider["createCheckout"]>> | undefined;
+    await mockedProduct.withImplementation(
+      async (code: string) =>
+        code === toteCode
+          ? tote
+          : code === buy.code
+            ? doll
+            : { ...doll, code, shopifyCollectionIds: [] },
+      async () => {
+        result = await provider.createCheckout({ items, locale: "en", country: "US" });
+      },
+    );
+    return { result, createCart };
+  }
+
+  it("passes the selected style rather than the first variant", async () => {
+    const { result, createCart } = await submit([buy, reward]);
+    expect(result).toMatchObject({ ok: true });
+    expect(createCart).toHaveBeenCalledWith([
+      { merchandiseId: MOTARO_VARIANT, quantity: 3 },
+      { merchandiseId: chosen, quantity: 1 },
+    ]);
+  });
+
+  it.each([
+    { items: [reward], error: "gift_not_qualified" },
+    {
+      items: [{ ...buy, quantity: 2 }, { code: "unqualified", quantity: 5 }, reward],
+      error: "gift_not_qualified",
+    },
+    { items: [buy, { code: toteCode, quantity: 1 }], error: "gift_style_required" },
+    { items: [buy, { ...reward, variantId: MOTARO_VARIANT }], error: "gift_style_required" },
+    { items: [buy, reward, { ...reward, variantId: first }], error: "purchase_limit_exceeded" },
+  ])("refuses a gift before cart creation: $error", async ({ items, error }) => {
+    const { result, createCart } = await submit(items);
+    expect(result).toMatchObject({ ok: false, error });
+    expect(createCart).not.toHaveBeenCalled();
+  });
+
+  it("rejects a style removed from the live offer and a rule with a mismatched cap", async () => {
+    const removed = await submit([buy, reward], { ...rule, rewards: [first] });
+    expect(removed.result).toMatchObject({ ok: false, error: "unavailable_items" });
+    const cap = await submit([buy, reward], { ...rule, usesPerOrderLimit: 2 });
+    expect(cap.result).toMatchObject({ ok: false, status: 503, error: "gift_rules_unavailable" });
+    expect(removed.createCart).not.toHaveBeenCalled();
+    expect(cap.createCart).not.toHaveBeenCalled();
+  });
+
+  it.each([chosen, MOTARO_VARIANT])(
+    "withholds checkout if Shopify drops a submitted gift or qualifying variant %s",
+    async (id) => {
+      const { result } = await submit([buy, reward], rule, id);
+      expect(result).toMatchObject({ ok: false, status: 502, error: "shopify_error" });
+    },
+  );
+});
+
 describe("cartMutation (checkout market)", () => {
   it("prices the cart in the visitor's market — country goes into both @inContext and buyerIdentity", () => {
     // 修复前这里固定注入 SHOPIFY_MARKET_COUNTRY(=US):英国访客在站上看到

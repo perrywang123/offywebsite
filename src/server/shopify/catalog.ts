@@ -4,6 +4,7 @@ import { readReleaseDate, releaseFields, releaseShape } from "./product-release"
 import { readPurchaseLimit } from "./product-purchase-limit";
 import {
   CatalogUnavailableError,
+  ShopifyCollectionNotFoundError,
   membershipSchema,
   money,
   moneySchema,
@@ -27,6 +28,7 @@ export interface ShopifyCollectionSummary {
   handle: string;
   title: string;
   description: string;
+  image?: { url: string; width?: number | null; height?: number | null };
 }
 export interface ShopifyCollectionProductItem extends ShopifyListItem {
   variantId: string | null;
@@ -86,7 +88,7 @@ async function connection<T>(
   key: string,
   query: string,
   variables: Record<string, unknown>,
-  read: (data: unknown) => unknown,
+  read: (data: unknown, after: string | null) => unknown,
   fetchImpl: typeof fetch,
 ): Promise<T[]> {
   const shape = z.object({ nodes: z.array(schema), pageInfo: pageInfoSchema });
@@ -103,6 +105,7 @@ async function connection<T>(
           { ...variables, after },
           fetchImpl,
         ),
+        after,
       ),
     );
     all.push(...data.nodes);
@@ -140,19 +143,27 @@ export async function fetchShopifyCollections(
     title: z.string().min(1),
     description: z.string().optional(),
     seo: z.object({ title: z.string().nullish(), description: z.string().nullish() }).nullish(),
+    image: z
+      .object({
+        url: z.string().url(),
+        width: z.number().int().positive().nullish(),
+        height: z.number().int().positive().nullish(),
+      })
+      .nullish(),
   });
   const nodes = await connection(
     schema,
     "collections-list",
-    `query Collections($after:String) @inContext(country:${normalizeCountry()}) { collections(first:250,after:$after) { nodes { handle title description seo { title description } } ${pagination} } }`,
+    `query Collections($after:String) @inContext(country:${normalizeCountry()}) { collections(first:250,after:$after) { nodes { handle title description seo { title description } image { url width height } } ${pagination} } }`,
     {},
     (d) => field(d, "collections"),
     fetchImpl,
   );
-  return nodes.map(({ seo, ...n }) => ({
+  return nodes.map(({ seo, image, ...n }) => ({
     ...n,
     description: n.description ?? "",
     ...(seo ? { seo } : {}),
+    ...(image ? { image } : {}),
   }));
 }
 export async function fetchShopifyCollectionProducts(
@@ -166,7 +177,11 @@ export async function fetchShopifyCollectionProducts(
     `collection-products:${collectionHandle}:${cc}`,
     `query CollectionProducts($handle:String!,$after:String) @inContext(country: ${cc}) { collectionByHandle(handle:$handle) { products(first:250,after:$after) { nodes { ${fields} ${extra} } ${pagination} } } }`,
     { handle: collectionHandle },
-    (d) => field(field(d, "collectionByHandle"), "products"),
+    (d, after) => {
+      const collection = field(d, "collectionByHandle");
+      if (collection === null && after === null) throw new ShopifyCollectionNotFoundError();
+      return field(collection, "products");
+    },
     fetchImpl,
   );
   return nodes.map(extendedItem);

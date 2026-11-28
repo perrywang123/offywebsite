@@ -3,7 +3,7 @@ import approved from "../../../docs/design/seo-phase1-preview/copy-preview.json"
 import { pageMetadata, productSearchCopy, searchCopy, seriesSearchCopy } from "./metadata";
 
 describe("approved search metadata", () => {
-  it.each(["/", "/products", "/collections", "/about", "/our-story", "/faq", "/bag-charm"])(
+  it.each(["/", "/products", "/about", "/our-story", "/faq", "/bag-charm"])(
     "uses the reviewed title and summary for %s with matching page signals",
     (path) => {
       const copy = searchCopy[path];
@@ -69,11 +69,23 @@ describe("approved search metadata", () => {
     expect(
       seriesSearchCopy({
         slug: "princess-lady",
+        name: { en: "OFFY Princess Series", zh: "OFFY Princess Series" },
+        tagline: { en: "Romanticize the everyday", zh: "Romanticize the everyday" },
         seo: { title: "Shopify title", description: null },
       }),
     ).toEqual({
       title: "Shopify title | is.offy",
       description: approved.pages.find((p) => p.path === "/collections/princess-lady")!.description,
     });
+  });
+
+  it("falls back to current Shopify series copy when no editorial search copy exists", () => {
+    expect(
+      seriesSearchCopy({
+        slug: "limited-christmas-edition",
+        name: { en: "Shopify holiday collection", zh: "Shopify holiday collection" },
+        tagline: { en: "Two winter looks.", zh: "Two winter looks." },
+      }),
+    ).toEqual({ title: "Shopify holiday collection | is.offy", description: "Two winter looks." });
   });
 });

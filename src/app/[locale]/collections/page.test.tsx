@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import en from "../../../../messages/en.json";
 
 /**
  * `/collections`(系列目录)metadata 测试 —— 此前没有自己的 generateMetadata,
  * canonical 继承首页 `/`,在 Google 眼里是首页的副本。
  */
-const mockState = vi.hoisted(() => ({ locale: "en" }));
+const mockState = vi.hoisted(() => ({ locale: "en", seasonal: false }));
 
 vi.mock("next-intl/server", async () => {
   const [{ createTranslator }, enModule, zhModule] = await Promise.all([
@@ -29,6 +30,7 @@ vi.mock("next-intl/server", async () => {
 });
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/components/product/ProductGrid", () => ({ ProductGrid: () => null }));
 
 vi.mock("@/lib/geo", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/geo")>()),
@@ -36,7 +38,17 @@ vi.mock("@/lib/geo", async (importOriginal) => ({
 }));
 
 vi.mock("@/server/catalog/live", () => ({
-  getLiveSeriesList: async () => [],
+  getLiveSeriesList: async () =>
+    mockState.seasonal
+      ? [
+          {
+            slug: "limited-christmas-edition",
+            name: { en: "LIMITED CHRISTMAS EDITION", zh: "LIMITED CHRISTMAS EDITION" },
+            tagline: { en: "", zh: "" },
+            heroImage: "https://cdn.shopify.com/season.jpg",
+          },
+        ]
+      : [],
   getLiveProductsBySeries: async () => [],
 }));
 
@@ -49,13 +61,14 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: ({ alt, src }: { alt: string; src: string }) => (
+  default: ({ alt, src, className }: { alt: string; src: string; className?: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} src={typeof src === "string" ? src : ""} />
+    <img alt={alt} src={typeof src === "string" ? src : ""} className={className} />
   ),
 }));
 
-import { generateMetadata } from "./page";
+import CollectionsPage, { generateMetadata } from "./page";
+import SeriesPage from "./[series]/page";
 
 const meta = () => generateMetadata({ params: Promise.resolve({ locale: "en" }) });
 
@@ -65,10 +78,48 @@ describe("/collections metadata · self-canonical", () => {
     expect(result.alternates?.canonical).toBe("/collections");
   });
 
-  it("title 是 Series,description 写实描述三个系列", async () => {
+  it("describes both signature styles and limited editions in series metadata", async () => {
     const result = await meta();
     expect(result.title).toEqual({ absolute: "OFFY Plush Doll Collections & Series | is.offy" });
-    expect(result.description).toContain("three sides of OFFY");
+    expect(result.description).toContain("limited editions");
     expect(result.description).not.toBe(en.common.tagline);
   });
+});
+
+it("uses the standard wide overview card for the Shopify Christmas cover", async () => {
+  mockState.seasonal = true;
+  try {
+    render(await CollectionsPage({ params: Promise.resolve({ locale: "en" }) }));
+    const link = screen.getByRole("link", { name: /LIMITED CHRISTMAS EDITION/i });
+    expect(link).toHaveAttribute("href", "/collections/limited-christmas-edition");
+    const cover = within(link).getByRole("img", { name: "LIMITED CHRISTMAS EDITION" });
+    expect(cover).toHaveAttribute("src", "https://cdn.shopify.com/season.jpg");
+    expect(cover).toHaveClass("object-cover");
+    expect(link).toHaveClass("aspect-[3250/2041]");
+    expect(within(link).getByText("01")).toBeVisible();
+  } finally {
+    mockState.seasonal = false;
+  }
+});
+
+it("uses the standard title overlay and live Shopify cover on the Christmas series page", async () => {
+  mockState.seasonal = true;
+  try {
+    render(
+      await SeriesPage({
+        params: Promise.resolve({ locale: "en", series: "limited-christmas-edition" }),
+      }),
+    );
+    const hero = screen
+      .getByRole("heading", { level: 1, name: "LIMITED CHRISTMAS EDITION" })
+      .closest("section")!;
+    expect(within(hero).getByRole("img", { name: "LIMITED CHRISTMAS EDITION" })).toHaveAttribute(
+      "src",
+      "https://cdn.shopify.com/season.jpg",
+    );
+    expect(within(hero).getByRole("img")).toHaveClass("object-cover");
+    expect(within(hero).getByText("OFFY · Series 01 · 0 Looks")).toBeVisible();
+  } finally {
+    mockState.seasonal = false;
+  }
 });

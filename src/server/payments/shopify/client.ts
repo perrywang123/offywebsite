@@ -14,6 +14,10 @@ export class ShopifyError extends Error {
 export interface ShopifyCart {
   id: string;
   checkoutUrl: string;
+  lines?: {
+    nodes: { merchandise: { id: string }; quantity: number }[];
+    pageInfo: { hasNextPage: boolean };
+  };
 }
 
 export interface CartLineInput {

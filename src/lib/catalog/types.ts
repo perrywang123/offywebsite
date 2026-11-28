@@ -1,6 +1,8 @@
 import type { DescriptionBlock } from "../description-html";
+import type { ToteGiftStyles } from "../tote-gift";
 
-export type SeriesSlug = "princess-lady" | "outdoor-sporty" | "playful-life";
+export type SeriesSlug =
+  "princess-lady" | "outdoor-sporty" | "playful-life" | "limited-christmas-edition";
 
 /**
  * 哨兵系列值:商家在 Shopify 后台发布的、**不属于任何系列 Collection** 的商品
@@ -12,7 +14,7 @@ export type SeriesSlug = "princess-lady" | "outdoor-sporty" | "playful-life";
  */
 export type MerchSeriesSlug = "merch";
 
-/** 一个商品可以归属的系列:真实三大系列之一,或 merch 哨兵值。 */
+/** A registered doll series or the merch group. */
 export type ProductSeries = SeriesSlug | MerchSeriesSlug;
 
 export interface LocalizedString {
@@ -73,6 +75,8 @@ export interface Product {
   /** Optional badge rendered on the card, e.g. "区域限定" (regional exclusive). */
   badge?: string;
   shopifyProductId?: string;
+  shopifyCollectionIds?: string[];
+  toteGift?: ToteGiftStyles;
   /** Shopify Storefront variant GID for hosted checkout, e.g. "gid://shopify/ProductVariant/123". */
   shopifyVariantId?: string;
 
@@ -86,6 +90,6 @@ export interface Series {
   slug: SeriesSlug;
   name: LocalizedString;
   tagline: LocalizedString;
-  /** 系列页顶部 hero 图(头图素材,与首页轮播图对应)。 */
+  /** Editorial hero or the current Shopify collection cover. */
   heroImage: string;
 }

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CartProvider, useCart } from "./CartProvider";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
 
 vi.mock("next-intl", () => ({
   useLocale: () => "en",
@@ -11,12 +12,13 @@ const STORAGE_KEY = "offy.cart.v1";
 
 /** 一个把购物车状态暴露到 DOM 上、方便断言的探针组件。 */
 function Probe() {
-  const { lines, catalogLoaded, count } = useCart();
+  const { lines, catalogLoaded, count, catalog } = useCart();
   return (
     <div>
       <span data-testid="lines">{JSON.stringify(lines)}</span>
       <span data-testid="loaded">{String(catalogLoaded)}</span>
       <span data-testid="count">{String(count)}</span>
+      <span data-testid="tote-style">{catalog[TOTE_GIFT_CODE]?.styleName}</span>
     </div>
   );
 }
@@ -79,6 +81,35 @@ afterEach(() => {
 });
 
 describe("CartProvider 健壮性", () => {
+  it("restores the explicitly selected tote style through the variant-aware market lookup", async () => {
+    const variantId = "gid://shopify/ProductVariant/22";
+    const gift = { code: TOTE_GIFT_CODE, quantity: 1, variantId };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([gift]));
+    const get = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const pack = { ...PRODUCT, code: TOTE_GIFT_CODE };
+      return Response.json(
+        url === "/api/products"
+          ? { products: [pack] }
+          : {
+              product: { ...pack, variantId, styleName: "Sleeping" },
+            },
+      );
+    });
+    vi.stubGlobal("fetch", get);
+    render(
+      <CartProvider>
+        <Probe />
+      </CartProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("tote-style")).toHaveTextContent("Sleeping"));
+    expect(lines()).toEqual([gift]);
+    expect(get).toHaveBeenCalledWith(
+      `/api/products/${TOTE_GIFT_CODE}?variant=${encodeURIComponent(variantId)}`,
+      expect.anything(),
+    );
+  });
+
   it("S1:目录接口返回 500 时不得清空购物袋(也不得把空数组写回 window.localStorage)", async () => {
     mockRoutes({ catalog: "500" });
     render(

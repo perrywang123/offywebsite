@@ -38,6 +38,14 @@ function respond(d: unknown) {
 }
 
 describe("Shopify gift rules", () => {
+  it("carries Shopify's per-order use limit through the signed rule contract", async () => {
+    const request = respond({ ...discount, usesPerOrderLimit: 1 });
+    expect(await readGiftRules([id], request, time)).toMatchObject([{ usesPerOrderLimit: 1 }]);
+    expect(request).toHaveBeenCalledWith(expect.stringContaining("usesPerOrderLimit"), {
+      ids: [id],
+    });
+  });
+
   it("reads only the typed rule and keeps variant restrictions", async () => {
     const request = respond(discount);
     expect(await readGiftRules([id], request, time)).toEqual([

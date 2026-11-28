@@ -8,6 +8,13 @@ export class CatalogUnavailableError extends Error {
   }
 }
 
+export class ShopifyCollectionNotFoundError extends CatalogUnavailableError {
+  constructor() {
+    super();
+    this.name = "ShopifyCollectionNotFoundError";
+  }
+}
+
 export function normalizeCountry(country = env.SHOPIFY_MARKET_COUNTRY): string {
   const cc = country.trim().toUpperCase();
   return /^[A-Z]{2}$/.test(cc) ? cc : "US";
@@ -69,7 +76,7 @@ export const pageInfoSchema = z.object({
 });
 export const membershipSchema = z
   .object({
-    nodes: z.array(z.object({ handle: z.string().min(1) })),
+    nodes: z.array(z.object({ handle: z.string().min(1), id: z.string().optional() })),
     pageInfo: pageInfoSchema,
   })
   .refine((c) => !c.pageInfo?.hasNextPage, "incomplete collection membership");

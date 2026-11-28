@@ -12,6 +12,9 @@ import { useCart, type CartCatalogEntry } from "./CartProvider";
 import { useCheckoutRedirect } from "./useCheckoutRedirect";
 import { BagCheckoutBlocked } from "./BagCheckoutBlocked";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import type { CartLine } from "@/lib/cart";
+import { TOTE_GIFT_CODE, toteGiftPath } from "@/lib/tote-gift";
+import { BagToteGiftNotice, useBagToteGiftCheck } from "./BagToteGiftNotice";
 
 export function CartDrawer() {
   const {
@@ -34,6 +37,7 @@ export function CartDrawer() {
   // Checkout验证失败留在原地，购物袋内容保留。
 
   const checkout = useCheckoutRedirect(refresh);
+  const giftCheck = useBagToteGiftCheck(lines, isOpen && catalogStatus === "ready");
   const removeLine = (code: string) => {
     checkout.clearBlocked();
     remove(code);
@@ -82,9 +86,7 @@ export function CartDrawer() {
   // 判定,避免把"数据还没到"误判成"购物车是空的"闪烁一下。
   const items = lines
     .map((line) => ({ line, product: catalog[line.code] }))
-    .filter((x): x is { line: { code: string; quantity: number }; product: CartCatalogEntry } =>
-      Boolean(x.product),
-    );
+    .filter((x): x is { line: CartLine; product: CartCatalogEntry } => Boolean(x.product));
 
   // 逐行按**该行自己的币种**格式化(价格来自 /api/products,已按访客市场返回);
   // 小计交给 cartTotal:它绝不会把不同币种的金额相加,而是置位 mixed 让我们提示。
@@ -165,6 +167,8 @@ export function CartDrawer() {
                 <UnavailableBagLine
                   key={line.code}
                   quantity={line.quantity}
+                  toteGift={line.code === TOTE_GIFT_CODE}
+                  onChooseStyle={close}
                   onRemove={() => removeLine(line.code)}
                 />
               ))}
@@ -188,8 +192,19 @@ export function CartDrawer() {
                       {locale === "zh" ? product.name.zh : product.name.en}
                     </p>
                     <p className="text-ink-muted text-sm tabular-nums">
-                      {formatPrice(product.priceCents, product.currency, locale)}
+                      {product.styleName
+                        ? `Gift · ${product.styleName}`
+                        : formatPrice(product.priceCents, product.currency, locale)}
                     </p>
+                    {product.styleName && (
+                      <Link
+                        href={toteGiftPath(line.variantId)}
+                        onClick={close}
+                        className="link-line tap-target--quiet self-start text-xs"
+                      >
+                        Change style
+                      </Link>
+                    )}
                     {product.maxQuantityPerOrder !== undefined && (
                       <p
                         className={`mt-1 text-xs ${line.quantity > product.maxQuantityPerOrder ? "text-error" : "text-ink-soft"}`}
@@ -298,20 +313,18 @@ export function CartDrawer() {
               {checkout.blocked && (
                 <BagCheckoutBlocked items={checkout.blocked} catalog={catalog} />
               )}
+              <BagToteGiftNotice check={giftCheck} />
               {/* 这是一次"动作"(建 Shopify cart 后整页跳走),不是站内导航,
                   所以用 button;键盘可达性由原生 button 保证(Tab / Enter / Space)。
                   加载中 disabled + aria-busy:既挡住连点,也让读屏知道正在处理。 */}
               <button
                 type="button"
-                onClick={() =>
-                  void checkout.startCheckout(
-                    items.map((x) => ({ code: x.line.code, quantity: x.line.quantity })),
-                  )
-                }
+                onClick={() => void checkout.startCheckout(items.map(({ line }) => line))}
                 disabled={
                   checkout.pending ||
                   missing.length > 0 ||
                   overPurchaseLimit ||
+                  Boolean(giftCheck.message) ||
                   subtotal.mixed ||
                   items.some((x) => !x.product.available)
                 }

@@ -130,6 +130,10 @@ export default function CheckoutPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (items.length === 0 || inFlight.current || catalogStatus !== "ready") return;
+    if (items.length !== lines.length) {
+      setError("checkout_failed");
+      return;
+    }
     inFlight.current = true;
     setSubmitting(true);
     setError("");
@@ -151,7 +155,7 @@ export default function CheckoutPage() {
           provider,
           referralTicket: referralTicket(),
           ...(metaContext ? { metaTracking: true, metaContext } : {}),
-          items: items.map((x) => ({ code: x.line.code, quantity: x.line.quantity })),
+          items: items.map(({ line }) => line),
           locale,
           email,
           shipping: { fullName, phone, country, city, state, address1, address2, postalCode },

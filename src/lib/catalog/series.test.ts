@@ -16,14 +16,16 @@ describe("merch 哨兵系列", () => {
     expect(merchSeriesName.zh.trim().length).toBeGreaterThan(0);
   });
 
-  it("不进 seriesList —— 否则会多出一个不存在的系列页/导航项", () => {
+  it("keeps merch out of the route registry and registers the Shopify seasonal handle", () => {
     expect(seriesList.map((s) => s.slug)).toEqual([
       "princess-lady",
       "outdoor-sporty",
       "playful-life",
+      "limited-christmas-edition",
     ]);
     expect(seriesList.some((s) => (s.slug as string) === MERCH_SERIES_SLUG)).toBe(false);
     expect(seriesMap[MERCH_SERIES_SLUG]).toBeUndefined();
+    expect(seriesMap["limited-christmas-edition"].shopifyHandle).toBe("limited-christmas-edition");
   });
 
   it("route configuration cannot provide a local commercial title", () => {

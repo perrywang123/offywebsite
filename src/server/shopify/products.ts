@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SearchSeo } from "../../lib/catalog/types";
+import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE, type ToteGiftStyles } from "../../lib/tote-gift";
 import { parseDescriptionHtml, type DescriptionBlock } from "../../lib/description-html";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
@@ -8,6 +9,8 @@ import {
   money,
   moneySchema,
   normalizeCountry,
+  pageInfoSchema,
+  CatalogUnavailableError,
   storefrontRequest,
   validated,
 } from "./storefront";
@@ -26,6 +29,8 @@ export interface ShopifyProductData {
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
   collectionHandles: string[];
+  collectionIds?: string[];
+  toteGift?: ToteGiftStyles;
   sku: string | null;
 }
 const productSchema = z.object({
@@ -40,6 +45,9 @@ const productSchema = z.object({
       descriptionHtml: z.string().optional(),
       availableForSale: z.boolean(),
       images: z.object({ nodes: z.array(z.object({ url: z.string().url() })) }),
+      options: z
+        .array(z.object({ name: z.string(), values: z.array(z.string().min(1)) }))
+        .optional(),
       variants: z.object({
         nodes: z
           .array(
@@ -48,14 +56,64 @@ const productSchema = z.object({
               availableForSale: z.boolean(),
               sku: z.string().nullable().optional(),
               price: moneySchema,
+              selectedOptions: z
+                .array(z.object({ name: z.string(), value: z.string() }))
+                .optional(),
+              image: z.object({ url: z.string().url() }).nullish(),
+              currentlyNotInStock: z.boolean().optional(),
             }),
           )
           .min(1),
+        pageInfo: pageInfoSchema.optional(),
       }),
       collections: membershipSchema,
     })
     .nullable(),
 });
+
+function toteStyles(p: NonNullable<z.infer<typeof productSchema>["product"]>): ToteGiftStyles {
+  const option = p.options?.[0];
+  if (
+    p.options?.length !== 1 ||
+    option?.name !== "Style" ||
+    p.variants.pageInfo?.hasNextPage !== false ||
+    option.values.length !== p.variants.nodes.length ||
+    new Set(option.values).size !== option.values.length
+  )
+    throw new CatalogUnavailableError();
+
+  const variants = new Map(
+    p.variants.nodes.map((variant) => {
+      const selection = variant.selectedOptions?.[0];
+      if (
+        variant.selectedOptions?.length !== 1 ||
+        selection?.name !== option.name ||
+        variant.currentlyNotInStock === undefined ||
+        variant.image === undefined ||
+        !SHOPIFY_VARIANT_ID.test(variant.id)
+      )
+        throw new CatalogUnavailableError();
+      return [selection.value, variant];
+    }),
+  );
+  if (new Set(p.variants.nodes.map(({ id }) => id)).size !== option.values.length)
+    throw new CatalogUnavailableError();
+
+  return {
+    optionName: option.name,
+    styles: option.values.map((name) => {
+      const variant = variants.get(name);
+      if (!variant) throw new CatalogUnavailableError();
+      return {
+        id: variant.id,
+        name,
+        image: variant.image?.url ?? null,
+        available: p.availableForSale && variant.availableForSale && !variant.currentlyNotInStock,
+        ...money(variant.price),
+      };
+    }),
+  };
+}
 
 /** null means a confirmed absence. Every transport, GraphQL or shape error throws. */
 export async function fetchProductData(
@@ -64,6 +122,7 @@ export async function fetchProductData(
   country = normalizeCountry(),
 ): Promise<ShopifyProductData | null> {
   const cc = normalizeCountry(country);
+  const isToteGift = handle === TOTE_GIFT_CODE;
   const data = validated(
     productSchema,
     await storefrontRequest(
@@ -74,8 +133,14 @@ export async function fetchProductData(
         id tags title description descriptionHtml availableForSale seo { title description }
         ${releaseFields}
         images(first:10) { nodes { url } }
-        variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } }
-        collections(first:250) { nodes { handle } pageInfo { hasNextPage endCursor } }
+        ${isToteGift ? "options { name values }" : ""}
+        variants(first:${isToteGift ? 100 : 1}) {
+          nodes { id sku availableForSale price { amount currencyCode }
+            ${isToteGift ? "selectedOptions { name value } image { url } currentlyNotInStock" : ""}
+          }
+          ${isToteGift ? "pageInfo { hasNextPage endCursor }" : ""}
+        }
+        collections(first:250) { nodes { handle id } pageInfo { hasNextPage endCursor } }
       }
     }`,
       { handle },
@@ -87,10 +152,14 @@ export async function fetchProductData(
   const variant = p.variants.nodes[0];
   const releaseAt = readReleaseDate(p);
   const maxQuantityPerOrder = readPurchaseLimit(p.tags);
+  const toteGift = isToteGift ? toteStyles(p) : undefined;
+  const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     ...(p.seo ? { seo: p.seo } : {}),
+    ...(toteGift ? { toteGift } : {}),
+    ...(collectionIds.length ? { collectionIds } : {}),
     productId: p.id,
     title: p.title,
     description: p.description ?? "",
@@ -98,7 +167,9 @@ export async function fetchProductData(
     images: p.images.nodes.map((n) => n.url),
     ...money(variant.price),
     variantId: variant.id,
-    available: p.availableForSale && variant.availableForSale,
+    available: toteGift
+      ? toteGift.styles.some((style) => style.available)
+      : p.availableForSale && variant.availableForSale,
     collectionHandles: p.collections.nodes.map((n) => n.handle),
     sku: variant.sku || null,
   };

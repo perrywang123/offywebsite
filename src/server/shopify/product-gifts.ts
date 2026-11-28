@@ -7,6 +7,7 @@ import {
   giftRuleEndpoint,
   giftRulePath,
   giftRuleSignature,
+  TOTE_GIFT_RULE_ID,
   type GiftRule,
 } from "./gift-rules";
 import { normalizeCountry, storefrontRequest } from "./storefront";
@@ -23,7 +24,7 @@ const offyGiftTiers: GiftPresentation[] = [
     rewardTitle: /sticker/i,
   },
   {
-    id: "gid://shopify/DiscountAutomaticNode/1698716287265",
+    id: TOTE_GIFT_RULE_ID,
     name: "Big tote",
     rewardTitle: /tote bag/i,
   },
@@ -104,7 +105,7 @@ const rewardFields = /* GraphQL */ `
   variants(first: 1) { nodes { id availableForSale currentlyNotInStock } }
 `;
 
-async function readInternalRules(ids: string[]): Promise<GiftRule[]> {
+export async function readInternalGiftRules(ids: string[]): Promise<GiftRule[]> {
   const secret = env.KOL_WORKER_SECRET;
   const endpoint = env.SHOPIFY_GIFT_RULES_URL;
   if (!secret || !endpoint) return [];
@@ -155,9 +156,12 @@ export async function fetchProductGiftOffers(
   country: string,
   variantId: string,
   fetchImpl: typeof fetch = fetch,
-  readRules = readInternalRules,
+  readRules = readInternalGiftRules,
 ): Promise<ProductGiftData | null> {
-  if (readRules === readInternalRules && (!env.SHOPIFY_GIFT_RULES_URL || !env.KOL_WORKER_SECRET))
+  if (
+    readRules === readInternalGiftRules &&
+    (!env.SHOPIFY_GIFT_RULES_URL || !env.KOL_WORKER_SECRET)
+  )
     return null;
   const cc = normalizeCountry(country);
   try {

@@ -2,6 +2,49 @@
 import { describe, expect, it, vi } from "vitest";
 import { fetchProductData } from "./products";
 
+it("reads the gift's Shopify Style order, image, inventory and market prices", async () => {
+  const style = (id: string, value: string, currentlyNotInStock = false) => ({
+    id: `gid://shopify/ProductVariant/${id}`,
+    selectedOptions: [{ name: "Style", value }],
+    image: { url: `https://cdn.shopify.com/${id}.jpg` },
+    currentlyNotInStock,
+    availableForSale: true,
+    price: { amount: "0.00", currencyCode: "CNY" },
+  });
+  const f = mockFetch({
+    data: {
+      product: {
+        title: "Gift with purchase",
+        availableForSale: true,
+        options: [{ name: "Style", values: ["Sleeping", "Daydreaming"] }],
+        images: { nodes: [] },
+        collections: { nodes: [{ handle: "a", id: "gid://shopify/Collection/1" }] },
+        variants: { nodes: [style("20", "Daydreaming", true), style("10", "Sleeping")] },
+      },
+    },
+  });
+  expect(await fetchProductData("offy-illustrated-tote-bag", f, "CN")).toMatchObject({
+    collectionIds: ["gid://shopify/Collection/1"],
+    toteGift: {
+      optionName: "Style",
+      styles: [
+        {
+          id: "gid://shopify/ProductVariant/10",
+          name: "Sleeping",
+          image: "https://cdn.shopify.com/10.jpg",
+          available: true,
+          priceCents: 0,
+          currency: "CNY",
+        },
+        { id: "gid://shopify/ProductVariant/20", name: "Daydreaming", available: false },
+      ],
+    },
+  });
+  expect(JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body)).query).toContain(
+    "selectedOptions",
+  );
+});
+
 function mockFetch(json: unknown, ok = true): typeof fetch {
   const complete = (v: unknown): void => {
     if (!v || typeof v !== "object") return;

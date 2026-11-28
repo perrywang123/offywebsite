@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { addLine, cartCount, pruneLines, removeLine, setQuantity } from "./cart";
+import { addLine, cartCount, pruneLines, removeLine, setQuantity, selectToteGift } from "./cart";
 
 describe("cart", () => {
+  it("replaces the tote gift with one specifically selected variant", () => {
+    const ordinary = { code: "mint-breeze", quantity: 3 };
+    const legacy = { code: "offy-illustrated-tote-bag", quantity: 2 };
+    const first = selectToteGift([ordinary, legacy], "gid://shopify/ProductVariant/1");
+    expect(selectToteGift(first, "gid://shopify/ProductVariant/2")).toEqual([
+      ordinary,
+      { ...legacy, quantity: 1, variantId: "gid://shopify/ProductVariant/2" },
+    ]);
+  });
+
   it("adds a new line", () => {
     expect(addLine([], "PCOF1-A3", 1)).toEqual([{ code: "PCOF1-A3", quantity: 1 }]);
   });

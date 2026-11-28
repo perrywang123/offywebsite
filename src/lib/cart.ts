@@ -1,8 +1,10 @@
 import { clampQuantity } from "./pricing";
+import { TOTE_GIFT_CODE } from "./tote-gift";
 
 export interface CartLine {
   code: string;
   quantity: number;
+  variantId?: string;
 }
 
 export type CartState = CartLine[];
@@ -24,6 +26,13 @@ export function setQuantity(lines: CartState, code: string, qty: number): CartSt
 
 export function removeLine(lines: CartState, code: string): CartState {
   return lines.filter((l) => l.code !== code);
+}
+
+export function selectToteGift(lines: CartState, variantId: string): CartState {
+  const selected = { code: TOTE_GIFT_CODE, quantity: 1, variantId };
+  return lines.some(({ code }) => code === TOTE_GIFT_CODE)
+    ? lines.map((line) => (line.code === TOTE_GIFT_CODE ? selected : line))
+    : [...lines, selected];
 }
 
 export function cartCount(lines: CartState): number {

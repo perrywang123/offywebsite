@@ -127,7 +127,7 @@ export function NewsGrid({
                   aria-label={item.launch ? `${title} — ${texts.cta}` : undefined}
                   aria-describedby={item.launch ? itemBadgeId : undefined}
                   className="group focus-ring rounded-card bg-cream-deep flex aspect-[3/4] flex-col overflow-hidden"
-                  style={{ containerType: "inline-size" }}
+                  style={{ containerType: "size" }}
                 >
                   {item.launch && <NewsLaunchCaption id={itemBadgeId} launch={item.launch} />}
                   <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -138,16 +138,8 @@ export function NewsGrid({
                       sizes="(max-width: 1024px) 50vw, 25vw"
                       className={`ease-editorial object-cover transition-transform duration-500 group-hover:scale-105 ${item.launch ? "object-top" : ""}`}
                     />
-                    {/* PSD 矩形3拷贝2..5:文案进底部居中黑色胶囊(原来在图下方/左下角)。
-                    PSD 里各胶囊宽度不同(494..566 / 827),是跟着文字宽度走的,
-                    所以这里用 w-auto + 左右内边距让胶囊包住文字,避免截断。
-                    下限 11px(方案 §1.1 规则 2):375px 副卡宽 163.5px 时 4.84cqw
-                    只有 7.91px;下限抬高后可用宽度变紧,所以左右内边距 9cqw → 6cqw,
-                    并且内层由 whitespace-nowrap 改 truncate(方案 R14:
-                    `WEEKEND IN MOTION` 在 11px 下约 124px,可用宽只有 121px)。 */}
-                    <span
-                      className={`bg-ink text-cream absolute inset-x-0 bottom-[8.4%] mx-auto flex h-[13.4%] max-w-[92%] items-center justify-center rounded-full px-[6cqw] text-[max(11px,4.84cqw)] leading-none font-normal tracking-[var(--tracking-10)] uppercase ${item.launch ? "w-fit" : "w-auto"}`}
-                    >
+                    {/* 各断点均按整张 3:4 卡片计算胶囊高度和底部距离。 */}
+                    <span className="bg-ink text-cream absolute inset-x-0 bottom-[8.4cqh] mx-auto flex h-[max(2rem,13.4cqh)] w-[92%] items-center justify-center rounded-full px-[6cqw] text-[max(11px,4.84cqw)] leading-none font-normal tracking-[var(--tracking-10)] uppercase">
                       <span className="truncate">{title}</span>
                     </span>
                   </div>

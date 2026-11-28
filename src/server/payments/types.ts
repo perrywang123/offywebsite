@@ -1,9 +1,6 @@
 export type ProviderName = "stripe" | "paypal" | "shopify";
 
-export interface CheckoutItemInput {
-  code: string;
-  quantity: number;
-}
+export type CheckoutItemInput = import("@/lib/cart").CartLine;
 
 export interface ShippingInfo {
   fullName: string;
@@ -55,7 +52,12 @@ export type CheckoutRedirect =
 export interface CheckoutItemFailure {
   code: string;
   /** `unknown_items` = 商品不存在/没有可结算变体;`unavailable_items` = 已下架、售罄或仅有报价。 */
-  reason: "unknown_items" | "unavailable_items" | "purchase_limit_exceeded";
+  reason:
+    | "unknown_items"
+    | "unavailable_items"
+    | "purchase_limit_exceeded"
+    | "gift_not_qualified"
+    | "gift_style_required";
 }
 
 export type CreateCheckoutResult =

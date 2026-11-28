@@ -14,7 +14,7 @@ Next服务端经Storefront GraphQL读取商品/系列/政策并创建Cart，浏�
 
 - site code/slug=product.handle；详情/购物袋靠handle识别，SKU独立。
 - Collection映射见server/catalog/live.ts；任意新Collection不会自动增加导航。
-- 当前取首variant；多规格选项未实现。
+- 普通商品使用首 variant。`offy-illustrated-tote-bag` 从 Shopify 读取 Style，购物袋保存所选 variant ID。结账前通过现有赠礼规则接口核验三件符合条件的商品与每单一份上限。
 - 标题/描述HTML/图集/市场价格/可售状态/SKU来自Storefront；不再采用本地商业覆盖或fallback。
 - 商品/Collection/周边连接每页250条并跟随游标；分页失败不发布部分名册。商品归属最多250个Collection，超过时明确不可用，避免错误归类。
 - 四政策取shop字段；联系信息为本地结构化文案。
@@ -46,7 +46,7 @@ ShopifyPaymentProvider服务端解析变体/可售，Cart带buyerIdentity.countr
 
 商品发布到正确Headless渠道、设置真实价格/图片/库存/市场/Collections。日常改商品在Shopify进行；站内无商品快照维护入口。检查名称/币种异常时依次核对配置是否进容器、市场上下文、Storefront响应和服务端不可用诊断；健康端点只报告非空，不验证权限有效。
 
-本地旧快照已删除。读商品失败时停止输出商业字段与结算，显示 [已确认的重试方案](shopify-unavailable-design.md)。列表、详情及结算均采用首variant的市场价格；不把最低规格价格用于另一个规格的结算。
+本地旧快照已删除。读商品失败时停止输出商业字段与结算，显示 [已确认的重试方案](shopify-unavailable-design.md)。普通商品使用首 variant 的市场价格，手提包赠礼使用选中款式的市场数据。
 
 ## 外部参考
 

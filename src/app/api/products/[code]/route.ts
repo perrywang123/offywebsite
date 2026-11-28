@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pickCountry } from "@/lib/geo";
 import { getLiveProductByCode } from "@/server/catalog/live";
+import { TOTE_GIFT_CODE, TOTE_GIFT_NAME } from "@/lib/tote-gift";
 
 export const dynamic = "force-dynamic";
 
@@ -23,19 +24,32 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
         { status: 404, headers: { "Cache-Control": "no-store" } },
       );
     }
+    const isToteGift = code === TOTE_GIFT_CODE;
+    const variantId = isToteGift ? new URL(request.url).searchParams.get("variant") : null;
+    const giftStyle = product.toteGift?.styles.find(({ id }) => id === variantId);
+    if (isToteGift && !giftStyle)
+      return NextResponse.json(
+        { error: "gift_style_required" },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      );
+
     return NextResponse.json(
       {
         product: {
           code: product.code,
           slug: product.slug,
-          name: product.name,
-          price: { currency: product.currency.toLowerCase(), amountCents: product.priceCents },
+          name: giftStyle ? { en: TOTE_GIFT_NAME, zh: TOTE_GIFT_NAME } : product.name,
+          price: {
+            currency: (giftStyle?.currency ?? product.currency).toLowerCase(),
+            amountCents: giftStyle?.priceCents ?? product.priceCents,
+          },
           series: product.series,
           dimensions: product.dimensions,
           emotionTags: product.emotionTags,
-          images: product.images,
-          available: product.isAvailable,
-          maxQuantityPerOrder: product.maxQuantityPerOrder,
+          images: giftStyle?.image ? [giftStyle.image] : product.images,
+          available: giftStyle?.available ?? product.isAvailable,
+          maxQuantityPerOrder: giftStyle ? 1 : product.maxQuantityPerOrder,
+          ...(giftStyle ? { variantId: giftStyle.id, styleName: giftStyle.name } : {}),
         },
       },
       { headers: { "Cache-Control": "no-store" } },

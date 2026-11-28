@@ -8,10 +8,7 @@ import { beginCheckoutAttempt, reportCheckoutObservation } from "./checkout-diag
 import { checkoutMarketingContext, metaCartData } from "@/components/marketing/runtime";
 import { rememberCheckoutIntent, type CheckoutIntent } from "@/lib/checkout-intent";
 import type { CheckoutItemFailure } from "@/server/payments/types";
-export interface CheckoutItemInput {
-  code: string;
-  quantity: number;
-}
+import type { CartLine as CheckoutItemInput } from "@/lib/cart";
 export interface CheckoutBlockedItem {
   code: string;
   reason?: CheckoutItemFailure["reason"];

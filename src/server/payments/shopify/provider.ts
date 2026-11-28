@@ -16,6 +16,9 @@ import { setRuntime } from "../../kol/sync";
 import { cartCreate, type CartLineInput, type ShopifyCart } from "./client";
 import { observeCheckout } from "@/lib/checkout-diagnostics";
 import { shopifyCheckoutReturnUrl } from "@/lib/checkout-intent";
+import { TOTE_GIFT_CODE, TOTE_GIFT_MINIMUM } from "@/lib/tote-gift";
+import type { Product } from "@/lib/catalog/types";
+import { readToteGiftRule, toteGiftEligibility } from "../../shopify/tote-gift";
 
 /** CountryCode 是 GraphQL 枚举，必须作为字面量注入（用变量传不生效）。仅允许两位字母。 */
 function marketCountry(): string {
@@ -25,11 +28,19 @@ function marketCountry(): string {
 
 type CreateCartFn = (lines: CartLineInput[]) => Promise<ShopifyCart>;
 
+function lineQuantities(lines: CartLineInput[]) {
+  const quantities = new Map<string, number>();
+  for (const { merchandiseId, quantity } of lines)
+    quantities.set(merchandiseId, (quantities.get(merchandiseId) ?? 0) + quantity);
+  return quantities;
+}
+
 export interface ShopifyProviderDeps {
   /** Injectable for tests; defaults to the real Storefront cartCreate. */
   createCart?: CreateCartFn;
   /** Injectable for tests; defaults to env-based detection. */
   configured?: () => boolean;
+  readToteGiftRule?: typeof readToteGiftRule;
 }
 
 export class ShopifyPaymentProvider implements PaymentProvider {
@@ -49,43 +60,62 @@ export class ShopifyPaymentProvider implements PaymentProvider {
     const lines: CartLineInput[] = [];
     const failures: CheckoutItemFailure[] = [];
     const resolved: unknown[] = [];
+    const purchases: { product: Product; quantity: number }[] = [];
+    let selectedGift: { product: Product; variantId: string } | undefined;
     const totals = new Map<string, { quantity: number; codes: Set<string>; limit?: 1 }>();
     try {
       for (const item of input.items) {
         const product = await getLiveProductByCode(item.code, country ?? marketCountry());
+        const isToteGift = item.code === TOTE_GIFT_CODE;
+        const style = isToteGift
+          ? product?.toteGift?.styles.find(({ id }) => id === item.variantId)
+          : undefined;
+        const variantId = isToteGift ? style?.id : product?.shopifyVariantId;
+        const available = isToteGift
+          ? Boolean(style?.available && !product?.isUpcoming)
+          : product?.isAvailable;
         resolved.push({
           code: item.code,
           quantity: item.quantity,
           product: product
             ? {
                 name: product.name,
-                variantId: product.shopifyVariantId,
-                available: product.isAvailable,
+                variantId,
+                available,
                 quoteOnly: product.isQuoteOnly,
                 maxQuantityPerOrder: product.maxQuantityPerOrder,
-                unitPriceCents: product.priceCents,
-                currency: product.currency,
+                unitPriceCents: style?.priceCents ?? product.priceCents,
+                currency: style?.currency ?? product.currency,
               }
             : null,
         });
         // 售罄/下架/仅有报价的商品此前只是在整单里被"顺带"拒掉,顾客拿到的是一个
         // 没有主语的 400(方案 P0-3:一路点到结算才被 400 拦下)。这里把原因分成
         // 两类并**逐件指名**,让购物袋能说清"哪一件买不了、先移除再试"。
-        if (!product || !product.shopifyVariantId) {
-          failures.push({ code: item.code, reason: "unknown_items" });
+        if (
+          !product ||
+          !variantId ||
+          (item.variantId !== undefined && item.variantId !== variantId)
+        ) {
+          failures.push({
+            code: item.code,
+            reason: product && isToteGift ? "gift_style_required" : "unknown_items",
+          });
           continue;
         }
-        if (!product.isAvailable || product.isQuoteOnly) {
+        if (!available || product.isQuoteOnly) {
           failures.push({ code: item.code, reason: "unavailable_items" });
           continue;
         }
-        const productId = product.shopifyProductId ?? product.shopifyVariantId;
+        const productId = isToteGift ? TOTE_GIFT_CODE : (product.shopifyProductId ?? variantId);
         const total = totals.get(productId) ?? { quantity: 0, codes: new Set<string>() };
         total.quantity += item.quantity;
         total.codes.add(item.code);
-        total.limit ??= product.maxQuantityPerOrder;
+        total.limit ??= isToteGift ? 1 : product.maxQuantityPerOrder;
         totals.set(productId, total);
-        lines.push({ merchandiseId: product.shopifyVariantId, quantity: item.quantity });
+        if (isToteGift) selectedGift = { product, variantId };
+        else purchases.push({ product, quantity: item.quantity });
+        lines.push({ merchandiseId: variantId, quantity: item.quantity });
       }
     } catch {
       observeCheckout(input.diagnostics, {
@@ -115,11 +145,35 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         error:
           failures.find((f) => f.reason === "unavailable_items")?.reason ??
           failures.find((f) => f.reason === "purchase_limit_exceeded")?.reason ??
+          failures.find((f) => f.reason === "gift_style_required")?.reason ??
           "unknown_items",
         items: failures,
       };
     }
     if (lines.length === 0) return { ok: false, status: 400, error: "unknown_items", items: [] };
+
+    if (selectedGift) {
+      const { product, variantId } = selectedGift;
+      try {
+        const rule = await (this.deps.readToteGiftRule ?? readToteGiftRule)();
+        const eligibility = toteGiftEligibility(product, purchases, rule);
+        if (!eligibility) return { ok: false, status: 503, error: "gift_rules_unavailable" };
+        const error = !eligibility.availableVariantIds.includes(variantId)
+          ? "unavailable_items"
+          : eligibility.qualifyingQuantity < TOTE_GIFT_MINIMUM
+            ? "gift_not_qualified"
+            : null;
+        if (error)
+          return {
+            ok: false,
+            status: 400,
+            error,
+            items: [{ code: TOTE_GIFT_CODE, reason: error }],
+          };
+      } catch {
+        return { ok: false, status: 503, error: "gift_rules_unavailable" };
+      }
+    }
 
     if (!this.isConfigured()) return { ok: false, status: 503, error: "shopify_unavailable" };
 
@@ -160,6 +214,23 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         ));
     try {
       const cart = await createCart(lines);
+      if (selectedGift) {
+        const { product, variantId } = selectedGift;
+        if (!cart.lines || cart.lines.pageInfo?.hasNextPage !== false)
+          throw new Error("gift_cart_lines_unavailable");
+        const confirmed = lineQuantities(
+          cart.lines.nodes.map(({ merchandise, quantity }) => ({
+            merchandiseId: merchandise.id,
+            quantity,
+          })),
+        );
+        const expected = lineQuantities(lines);
+        const changedLine = [...expected].some(([id, quantity]) => confirmed.get(id) !== quantity);
+        const additionalTote = product.toteGift?.styles.some(
+          ({ id }) => id !== variantId && confirmed.has(id),
+        );
+        if (changedLine || additionalTote) throw new Error("gift_cart_lines_changed");
+      }
       if (intent) {
         try {
           bindCart(getKolDb(), intent.id, cart.id, cart.checkoutUrl);

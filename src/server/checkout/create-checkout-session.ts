@@ -7,6 +7,7 @@ import { checkoutSessions } from "../db/schema";
 import { getDb, type Db } from "../db/client";
 import { getStripe } from "../stripe/client";
 import { publicPath } from "@/i18n/routing";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
 
 /** 拿不到访客国家时(未配置 geo 头/直接调用)回落的市场。 */
 const DEFAULT_MARKET_COUNTRY = env.SHOPIFY_MARKET_COUNTRY;
@@ -17,6 +18,7 @@ export type CreateCheckoutResult =
 export interface CheckoutItem {
   code: string;
   quantity: number;
+  variantId?: string;
 }
 
 export async function createCheckoutSession(
@@ -28,6 +30,8 @@ export async function createCheckoutSession(
   /** 访客所在国家(ISO-3166 alpha-2),决定价格用哪个市场的币种。 */
   country?: string,
 ): Promise<CreateCheckoutResult> {
+  if (items.some((item) => item.code === TOTE_GIFT_CODE || item.variantId !== undefined))
+    return { ok: false, status: 400, error: "invalid_items" };
   const validItems: { product: Product; quantity: number }[] = [];
   try {
     for (const item of items) {

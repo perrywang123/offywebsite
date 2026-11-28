@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
  * 系列名取 `getLiveSeriesList()` 的**实时值**(商家改 Shopify Collection 标题,
  * 下次请求就生效),不写死;查不到该 slug 时退回 "Series" —— 此时页面主体
  * 会 notFound(),metadata 只是不留下一个继承自首页的 canonical。
- * description 用该系列的 tagline(数据源 `lib/catalog/series.ts`)。
+ * Merchants can supply Shopify search copy; new series use their live collection text by default.
  */
 export async function generateMetadata({
   params,
@@ -94,6 +94,7 @@ export default async function SeriesPage({
   const idx = seriesList.findIndex((s) => s.slug === slug);
   const name = locale === "zh" ? series.name.zh : series.name.en;
   const tagline = locale === "zh" ? series.tagline.zh : series.tagline.en;
+  const looksCount = t("looksCount", { count: products.length });
   // 第 2 批 SEO:Home > Series > 系列名。系列名取上面渲染 h1 的同一个值。
   const breadcrumbLd = breadcrumbJsonLd(
     [
@@ -109,7 +110,6 @@ export default async function SeriesPage({
       <JsonLd data={breadcrumbLd} />
       <CategoryTabs series={seriesList} active={slug} locale={locale} />
 
-      {/* 分类大图 hero(系列专属头图,与首页轮播图一致) */}
       <section className="bg-ink relative flex min-h-[62vh] items-end overflow-hidden">
         <div className="animate-ken-burns absolute inset-0">
           <Image
@@ -125,19 +125,22 @@ export default async function SeriesPage({
         <div className="grain absolute inset-0 opacity-[0.05]" />
         <div className="container-site relative z-10 pb-14">
           <p className="kicker kicker--on-dark mb-3">
-            {t("seriesHeroKicker", { n: String(idx + 1).padStart(2, "0"), count: products.length })}
+            {t("seriesHeroKicker", {
+              n: String(idx + 1).padStart(2, "0"),
+              count: products.length,
+            })}
           </p>
-          <h1 className="font-display text-cream max-w-3xl text-5xl leading-[0.95] font-semibold tracking-tight uppercase md:text-7xl">
+          <h1 className="font-display text-cream max-w-3xl text-5xl leading-[0.95] font-semibold tracking-tight [overflow-wrap:anywhere] uppercase md:text-7xl">
             {name}
           </h1>
-          <p className="text-cream/80 mt-4 max-w-md text-lg">{tagline}</p>
+          {tagline && <p className="text-cream/80 mt-4 max-w-md text-lg">{tagline}</p>}
         </div>
       </section>
 
       {/* 产品网格 */}
       <section className="container-site section-y lg:py-20">
         <Reveal className="mb-8 flex items-end justify-between">
-          <p className="kicker">{t("looksCount", { count: products.length })}</p>
+          <p className="kicker">{looksCount}</p>
         </Reveal>
         <ProductGrid products={products} locale={locale} density="series" />
       </section>

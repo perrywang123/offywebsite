@@ -139,12 +139,25 @@ Regionals SHALL be inferred only after all configured probe countries return com
 
 ### Requirement: Series and catalog presentation
 
-Catalog and series pages SHALL render current Shopify names and product facts with sticky category navigation when those data are available. Site slugs, hero assets and taglines remain configuration; local series titles SHALL NOT replace failed or removed Shopify collections. Overview cards retain the whole-series editorial photos. Unavailable data SHALL show the approved recovery presentation.
+Catalog and series pages SHALL render current Shopify names and product facts with sticky category navigation when those data are available. The site SHALL register explicit route-to-collection mappings. The existing overview cards SHALL retain their whole-series editorial photos. The `limited-christmas-edition` series SHALL use the Shopify collection title and current cover in the standard responsive series card and detail hero regardless of the source image ratio. Local series titles SHALL NOT replace failed or removed Shopify collections. Unavailable data SHALL show the approved recovery presentation.
 
 #### Scenario: Series identity
 
 - **WHEN** outdoor-sporty or playful-life successfully renders
 - **THEN** its image shows the streetwear/sport or dress-up group respectively, with the Shopify collection title
+
+#### Scenario: Seasonal series is published in Shopify
+
+- **WHEN** Shopify returns the registered `limited-christmas-edition` collection
+- **THEN** its current title and series link appear in the desktop Shop menu, mobile navigation, footer, series overview, catalog category tabs and sitemap
+- **AND** its overview card and detail hero use the current Shopify collection cover with the same responsive sizing, image fit, title overlay, series number and product count as the original series
+- **AND** the series page lists the current Shopify products, with available product previews linked to their canonical detail routes
+- **AND** existing homepage banner configuration and Featured selection remain unchanged
+
+#### Scenario: Seasonal series is withdrawn
+
+- **WHEN** Shopify confirms the seasonal collection is absent
+- **THEN** its navigation and overview entries are omitted, its direct route is not found and the remaining catalog can still render
 
 ### Requirement: Bag charm teaser detail page
 
@@ -286,7 +299,7 @@ Main looks and regional cards SHALL have disjoint product identities. Regional c
 
 ### Requirement: Desktop NEWS feature CTA proportions
 
-At the desktop NEWS grid breakpoint of 1024px, the feature VIEW DETAILS capsule SHALL grow proportionally with its card up to 320px wide, use 52–64px height and 18–24px text, remain horizontally centered and clear of the photograph's Limited artwork. Below this breakpoint it SHALL retain the existing 40% width, 176px cap, 40–48px height and 12–16px text. Secondary card capsules and whole-card links SHALL retain their original layout.
+At the desktop NEWS grid breakpoint of 1024px, the feature VIEW DETAILS capsule SHALL grow proportionally with its card up to 320px wide, use 52–64px height and 18–24px text, remain horizontally centered and clear of the photograph's Limited artwork. Below this breakpoint it SHALL retain the existing 40% width, 176px cap, 40–48px height and 12–16px text. At every viewport width the grid SHALL size and position all secondary capsules from the full card so equivalent cards have matching widths, heights, and bottom insets. Whole-card links SHALL remain available at every viewport width.
 
 #### Scenario: Desktop feature at 1440px
 
@@ -297,6 +310,17 @@ At the desktop NEWS grid breakpoint of 1024px, the feature VIEW DETAILS capsule 
 
 - **WHEN** the NEWS grid renders on a 390px phone
 - **THEN** the feature capsule keeps its previous approximately 143px width and 40px height, preserving its position and product link
+
+#### Scenario: Compact grid with preview and standard cards
+
+- **WHEN** the viewport is narrower than 1024px and equal-width secondary cards include both Coming Soon previews and standard cards
+- **THEN** their capsules use 92% of the card width, at least 32px height, and the same bottom inset relative to the full card
+- **AND** the Coming Soon captions and complete accessible card names remain available, including when a long title truncates visually
+
+#### Scenario: Wide grid with preview and standard cards
+
+- **WHEN** the viewport is at least 1024px wide and equal-width secondary cards include both Coming Soon previews and standard cards
+- **THEN** their capsules use 92% of the card width and the same height and bottom inset relative to the full card
 
 ### Requirement: Responsive brand slide clear space
 

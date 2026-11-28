@@ -9,7 +9,15 @@ import {
   useState,
 } from "react";
 import { z } from "zod";
-import { addLine, cartCount, removeLine, setQuantity, type CartState } from "@/lib/cart";
+import {
+  addLine,
+  cartCount,
+  removeLine,
+  setQuantity,
+  selectToteGift,
+  type CartState,
+} from "@/lib/cart";
+import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE } from "@/lib/tote-gift";
 import { registerMetaProducts, observeMeta, metaCartData } from "@/components/marketing/runtime";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
 import { MARKET_REVIEW_BAG } from "@/lib/market";
@@ -22,6 +30,7 @@ export interface CartCatalogEntry {
   currency: string;
   available: boolean;
   maxQuantityPerOrder?: 1;
+  styleName?: string;
 }
 export type CatalogStatus = "loading" | "ready" | "unavailable";
 interface CartContextValue {
@@ -33,6 +42,7 @@ interface CartContextValue {
   isOpen: boolean;
   mounted: boolean;
   add: (code: string, qty?: number, maxQuantityPerOrder?: 1) => boolean;
+  addToteGift: (variantId: string) => void;
   remove: (code: string) => void;
   setQty: (code: string, qty: number) => void;
   open: () => void;
@@ -50,6 +60,8 @@ const itemSchema = z.object({
   }),
   available: z.boolean(),
   maxQuantityPerOrder: z.literal(1).optional(),
+  variantId: z.string().regex(SHOPIFY_VARIANT_ID).optional(),
+  styleName: z.string().min(1).optional(),
 });
 function entry(value: unknown): CartCatalogEntry {
   const p = itemSchema.parse(value);
@@ -61,6 +73,7 @@ function entry(value: unknown): CartCatalogEntry {
     currency: p.price.currency.toUpperCase(),
     available: p.available,
     maxQuantityPerOrder: p.maxQuantityPerOrder,
+    ...(p.styleName ? { styleName: p.styleName } : {}),
   };
 }
 function savedLines(): CartState {
@@ -69,9 +82,27 @@ function savedLines(): CartState {
     if (!Array.isArray(raw)) return [];
     return raw.reduce<CartState>((all, line) => {
       const p = z
-        .object({ code: z.string().min(1).max(200), quantity: z.number().finite() })
+        .object({
+          code: z.string().min(1).max(200),
+          quantity: z.number().finite(),
+          variantId: z.unknown().optional(),
+        })
         .safeParse(line);
-      return p.success && p.data.quantity > 0 ? addLine(all, p.data.code, p.data.quantity) : all;
+      if (!p.success || p.data.quantity <= 0) return all;
+      const { code, quantity, variantId } = p.data;
+      const next = addLine(all, code, quantity);
+      if (code !== TOTE_GIFT_CODE) return next;
+      // Keep a legacy line removable. Conflicting saved variants require explicit reselection.
+      const existing = all.find((item) => item.code === code);
+      const validStyle =
+        typeof variantId === "string" &&
+        SHOPIFY_VARIANT_ID.test(variantId) &&
+        (!existing || existing.variantId === variantId);
+      return next.map((item) =>
+        item.code === code
+          ? { code, quantity: item.quantity, ...(validStyle ? { variantId } : {}) }
+          : item,
+      );
     }, []);
   } catch {
     return [];
@@ -122,14 +153,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) throw new Error("catalog_unavailable");
       const body = z.object({ products: z.array(itemSchema) }).parse(await res.json());
       const map: Record<string, CartCatalogEntry> = Object.fromEntries(
-        body.products.map((p) => [p.code, entry(p)]),
+        body.products.filter((p) => p.code !== TOTE_GIFT_CODE).map((p) => [p.code, entry(p)]),
       );
       const missing = new Set<string>();
       await Promise.all(
         current
           .filter((l) => !map[l.code])
           .map(async (line) => {
-            const detail = await fetch(`/api/products/${encodeURIComponent(line.code)}`, {
+            const isToteGift = line.code === TOTE_GIFT_CODE;
+            if (isToteGift && !line.variantId) {
+              missing.add(line.code);
+              return;
+            }
+            const variant = isToteGift ? `?variant=${encodeURIComponent(line.variantId!)}` : "";
+            const detail = await fetch(`/api/products/${encodeURIComponent(line.code)}${variant}`, {
               headers: expectedCountry ? { "X-Offy-Expected-Country": expectedCountry } : undefined,
               cache: "no-store",
               signal: AbortSignal.timeout(10000),
@@ -143,9 +180,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               return;
             }
             if (!detail.ok) throw new Error("catalog_unavailable");
-            const product = entry((await detail.json()).product);
-            if (product.code !== line.code) throw new Error("product_mismatch");
-            map[line.code] = product;
+            const product = itemSchema.parse((await detail.json()).product);
+            if (
+              product.code !== line.code ||
+              (isToteGift && (product.variantId !== line.variantId || !product.styleName))
+            )
+              throw new Error("product_mismatch");
+            map[line.code] = entry(product);
           }),
       );
       if (!alive.current || request !== generation.current) return false;
@@ -224,6 +265,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       mounted,
       refresh,
       add: (code, qty = 1, maxQuantityPerOrder) => {
+        if (code === TOTE_GIFT_CODE) return false;
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
         const limit = catalog[code]?.maxQuantityPerOrder ?? maxQuantityPerOrder;
         if (limit !== undefined && before + qty > limit) return false;
@@ -238,10 +280,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         open();
         return true;
       },
+      addToteGift: (variantId) => {
+        if (!hydrated.current || !SHOPIFY_VARIANT_ID.test(variantId)) return;
+        updateLines(selectToteGift(linesRef.current, variantId));
+        open();
+      },
       remove: (code) => updateLines(removeLine(linesRef.current, code)),
       setQty: (code, qty) => {
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
-        const limit = catalog[code]?.maxQuantityPerOrder;
+        const limit = code === TOTE_GIFT_CODE ? 1 : catalog[code]?.maxQuantityPerOrder;
         if (limit !== undefined && qty > limit && qty > before) return;
         const next = setQuantity(linesRef.current, code, qty);
         updateLines(next);

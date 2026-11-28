@@ -122,6 +122,19 @@ describe("listShopifyProducts", () => {
 });
 
 describe("fetchShopifyCollections", () => {
+  it("reads the collection cover and its dimensions from Shopify", async () => {
+    const image = { url: "https://cdn.shopify.com/season.jpg", width: 1105, height: 1424 };
+    const f = mockFetch({
+      data: {
+        collections: {
+          nodes: [{ handle: "limited-christmas-edition", title: "Holiday collection", image }],
+        },
+      },
+    });
+    expect(await fetchShopifyCollections(f)).toMatchObject([{ image }]);
+    expect(String(vi.mocked(f).mock.calls[0][1]?.body)).toContain("image { url width height }");
+  });
+
   it("maps live collections (handle/title/description)", async () => {
     const f = mockFetch({
       data: {
@@ -230,14 +243,17 @@ describe("fetchShopifyCollectionProducts", () => {
     expect(items).toEqual([]);
   });
 
-  it("throws when the collection handle does not exist (so the caller can fall back to local)", async () => {
+  it("distinguishes a confirmed missing collection from an incomplete response", async () => {
     await expect(
       fetchShopifyCollectionProducts(
         "nope",
         "US",
         mockFetch({ data: { collectionByHandle: null } }),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ name: "ShopifyCollectionNotFoundError" });
+    await expect(
+      fetchShopifyCollectionProducts("nope", "US", mockFetch({ data: {} })),
+    ).rejects.toMatchObject({ name: "CatalogUnavailableError" });
   });
 
   it("throws on a non-OK HTTP response", async () => {
