@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { testProduct } from "@/test/product";
-import { HomeLooks } from "./HomeLooks";
+import { HomeLooks, HomeProductRoster } from "./HomeLooks";
 vi.mock("next/image", () => ({
   // eslint-disable-next-line @next/next/no-img-element -- lightweight image test double
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
@@ -19,6 +19,34 @@ const labels = {
   regional: "REGIONAL EXCLUSIVE",
   empty: "More looks are on their way.",
 };
+
+it("uses the Shopify thumbnail for an upcoming look and reserves the placeholder for a missing photo", () => {
+  const look = testProduct("holiday-look", {
+    series: "limited-christmas-edition",
+    name: { en: "Holiday look", zh: "节日造型" },
+    isUpcoming: true,
+    isAvailable: false,
+    images: ["https://cdn.shopify.com/holiday.jpg"],
+  });
+  const withoutPhoto = testProduct("unrevealed-look", {
+    name: { en: "Unrevealed look", zh: "待揭晓造型" },
+    isUpcoming: true,
+    isAvailable: false,
+    images: [],
+  });
+  render(<HomeProductRoster products={[look, withoutPhoto]} locale="en" title="All Products" />);
+
+  const preview = screen.getByRole("link", { name: /Holiday look/ });
+  expect(preview).toHaveAttribute("href", "/products/holiday-look");
+  expect(within(preview).getByRole("img", { name: "Holiday look" })).toHaveAttribute(
+    "src",
+    "https://cdn.shopify.com/holiday.jpg",
+  );
+  expect(within(preview).queryByText("?")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("link", { name: /Unrevealed look/ })).getByText("?"),
+  ).toBeVisible();
+});
 
 describe("homepage looks presentation", () => {
   it("keeps sold-out regional media unlinked and its text detail link accessible", () => {

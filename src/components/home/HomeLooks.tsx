@@ -99,6 +99,7 @@ export function HomeProductRoster({
         <ul className="grid grid-cols-4 gap-3 sm:grid-cols-8 sm:gap-3 lg:grid-cols-12">
           {roster.map((product) => {
             const name = locale === "zh" ? product.name.zh : product.name.en;
+            const thumbnail = product.images[0];
             return (
               <li key={product.code}>
                 <Link
@@ -107,18 +108,18 @@ export function HomeProductRoster({
                   className="group flex flex-col items-center gap-1.5"
                 >
                   <span className="border-sand bg-cream-deep group-hover:border-brown-600 relative block aspect-square w-full max-w-16 overflow-hidden rounded-full border transition-colors">
-                    {product.isUpcoming ? (
-                      <span className="text-ink-muted flex h-full w-full items-center justify-center text-xs font-semibold">
-                        ?
-                      </span>
-                    ) : product.images[0] ? (
+                    {thumbnail ? (
                       <Image
-                        src={product.images[0]}
+                        src={thumbnail}
                         alt={product.name.en}
                         fill
                         sizes="64px"
                         className="object-cover transition-transform duration-500 group-hover:scale-110"
                       />
+                    ) : product.isUpcoming ? (
+                      <span className="text-ink-muted flex h-full w-full items-center justify-center text-xs font-semibold">
+                        ?
+                      </span>
                     ) : null}
                   </span>
                   <span className="text-ink-soft w-full truncate text-center text-[11px] leading-tight">
