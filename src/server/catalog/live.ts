@@ -37,6 +37,7 @@ export function toLiveProduct(
   const { releaseAt } = item;
   const reachedRelease = typeof releaseAt === "string" && Date.parse(releaseAt) <= Date.now();
   const upcoming = releaseAt !== undefined && (!reachedRelease || !item.available);
+  const isAvailable = item.available && !upcoming;
   return {
     code: item.handle,
     slug: item.handle,
@@ -49,8 +50,9 @@ export function toLiveProduct(
     images: item.images ?? (item.image ? [item.image] : []),
     emotionTags: { en: [], zh: [] },
     featured: false,
-    isAvailable: item.available && !upcoming,
+    isAvailable,
     isUpcoming: upcoming,
+    ...(isAvailable && item.isRestocking ? { isRestocking: true } : {}),
     ...(upcoming ? { releaseAt } : {}),
     ...(item.maxQuantityPerOrder === undefined
       ? {}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { env } from "@/lib/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product, Series } from "@/lib/catalog/types";
@@ -203,6 +203,20 @@ async function renderPdp(locale: "en" | "zh" = "en", code: string = CURRENT.code
   const ui = await ProductDetailPage({ params: Promise.resolve({ locale, code }) });
   return render(ui);
 }
+
+it("shows the general restocking notice with both desktop and mobile purchase actions", async () => {
+  pdpState.product = {
+    ...CURRENT,
+    shopifyVariantId: "gid://shopify/ProductVariant/123",
+    isRestocking: true,
+  };
+  await renderPdp();
+  expect(screen.getAllByText("Restocking")).toHaveLength(2);
+  const mobile = within(screen.getByTestId("pdp-buybar"));
+  expect(mobile.getByText("May take longer to ship")).toBeVisible();
+  expect(mobile.getByRole("button", { name: "Buy Now" })).toBeEnabled();
+  expect(screen.getAllByRole("button", { name: "Add to Bag" })).toHaveLength(2);
+});
 
 describe("PDP · 同系列小图条已移除(诉求 4)", () => {
   it("presents the introduction and remaining description together without a disclosure", async () => {

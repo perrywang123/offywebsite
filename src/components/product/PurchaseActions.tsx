@@ -4,11 +4,13 @@ import { useTranslations } from "next-intl";
 import { AddToCartButton } from "@/components/cart/AddToCartButton";
 import { useCheckoutRedirect } from "@/components/cart/useCheckoutRedirect";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
+import { RestockingNotice } from "./RestockingNotice";
 
 export interface PurchaseActionsProps {
   code: string;
   isAvailable: boolean;
   isUpcoming: boolean;
+  isRestocking?: true;
   maxQuantityPerOrder?: 1;
 }
 
@@ -17,6 +19,7 @@ export function PurchaseActions({
   code,
   isAvailable,
   isUpcoming,
+  isRestocking,
   maxQuantityPerOrder,
 }: PurchaseActionsProps) {
   const t = useTranslations("product");
@@ -44,6 +47,7 @@ export function PurchaseActions({
           {t("buyNowFailed")}
         </p>
       ) : null}
+      {isAvailable && isRestocking && <RestockingNotice className="mb-2.5" />}
       <div className="grid grid-cols-2 gap-2.5">
         <AddToCartButton
           code={code}

@@ -29,6 +29,7 @@ export interface CartCatalogEntry {
   priceCents: number;
   currency: string;
   available: boolean;
+  isRestocking?: true;
   maxQuantityPerOrder?: 1;
   styleName?: string;
 }
@@ -59,6 +60,7 @@ const itemSchema = z.object({
     amountCents: z.number().int().nonnegative().safe(),
   }),
   available: z.boolean(),
+  isRestocking: z.literal(true).optional().catch(undefined),
   maxQuantityPerOrder: z.literal(1).optional(),
   variantId: z.string().regex(SHOPIFY_VARIANT_ID).optional(),
   styleName: z.string().min(1).optional(),
@@ -72,6 +74,7 @@ function entry(value: unknown): CartCatalogEntry {
     priceCents: p.price.amountCents,
     currency: p.price.currency.toUpperCase(),
     available: p.available,
+    ...(p.available && p.isRestocking ? { isRestocking: true } : {}),
     maxQuantityPerOrder: p.maxQuantityPerOrder,
     ...(p.styleName ? { styleName: p.styleName } : {}),
   };

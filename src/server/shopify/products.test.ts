@@ -74,6 +74,43 @@ function mockFetch(json: unknown, ok = true): typeof fetch {
 }
 
 describe("fetchProductData", () => {
+  it.each([
+    [{ type: "single_line_text_field", value: " Restocking " }, true],
+    [{ type: "single_line_text_field", value: "in_stock" }, undefined],
+    [{ type: "boolean", value: "restocking" }, undefined],
+    [null, undefined],
+  ])(
+    "reads an optional Shopify restocking status without changing availability (%j)",
+    async (productStatus, expected) => {
+      const f = mockFetch({
+        data: {
+          product: {
+            title: "Test product",
+            availableForSale: true,
+            productStatus,
+            collections: { nodes: [] },
+            images: { nodes: [] },
+            variants: {
+              nodes: [
+                {
+                  id: "v",
+                  currentlyNotInStock: true,
+                  price: { amount: "43.90", currencyCode: "USD" },
+                },
+              ],
+            },
+          },
+        },
+      });
+      const product = await fetchProductData("test-product", f, "US");
+      expect(product?.available).toBe(true);
+      expect(product?.isRestocking).toBe(expected);
+      const { query } = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body));
+      expect(query).toMatch(/metafield\(namespace:\s*"custom",\s*key:\s*"product_status"\)/);
+      expect(query).not.toContain("expected_ship_date");
+    },
+  );
+
   it("reads the exact per-order limit tag and Shopify product ID", async () => {
     const product = {
       id: "gid://shopify/Product/1",

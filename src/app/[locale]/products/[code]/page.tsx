@@ -266,6 +266,7 @@ export default async function ProductDetailPage({
                   code={product.code}
                   isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
                   isUpcoming={false}
+                  isRestocking={product.isRestocking}
                   maxQuantityPerOrder={product.maxQuantityPerOrder}
                 />
               </div>
@@ -363,6 +364,7 @@ export default async function ProductDetailPage({
           locale={locale}
           isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
           isUpcoming={false}
+          isRestocking={product.isRestocking}
           maxQuantityPerOrder={product.maxQuantityPerOrder}
         />
       )}

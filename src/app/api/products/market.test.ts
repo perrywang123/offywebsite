@@ -38,3 +38,28 @@ it("accepts matching destinations and preserves compatibility for ordinary catal
     ).toBe(200);
   expect(deps.products).toHaveBeenCalledWith("SG");
 });
+
+it("includes the live restocking flag in both catalog responses used by the bag", async () => {
+  const product = {
+    code: "test-product",
+    slug: "test-product",
+    name: { en: "Test product", zh: "测试商品" },
+    images: [],
+    priceCents: 4390,
+    currency: "SGD",
+    isAvailable: true,
+    isUpcoming: false,
+    isRestocking: true,
+  };
+  deps.products.mockResolvedValue([product]);
+  deps.detail.mockResolvedValue(product);
+  expect(await (await list(new Request("https://isoffy.com/api/products"))).json()).toMatchObject({
+    products: [{ code: "test-product", available: true, isRestocking: true }],
+  });
+  const res = await detail(new Request("https://isoffy.com/api/products/test-product"), {
+    params: Promise.resolve({ code: "test-product" }),
+  });
+  expect(await res.json()).toMatchObject({
+    product: { code: "test-product", available: true, isRestocking: true },
+  });
+});

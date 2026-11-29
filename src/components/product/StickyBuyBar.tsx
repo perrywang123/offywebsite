@@ -28,6 +28,7 @@ export function StickyBuyBar({
   locale,
   isAvailable,
   isUpcoming,
+  isRestocking,
   maxQuantityPerOrder,
 }: {
   code: string;
@@ -36,6 +37,7 @@ export function StickyBuyBar({
   locale: string;
   isAvailable: boolean;
   isUpcoming: boolean;
+  isRestocking?: true;
   maxQuantityPerOrder?: 1;
 }) {
   const t = useTranslations("product");
@@ -65,6 +67,7 @@ export function StickyBuyBar({
               code={code}
               isAvailable={isAvailable}
               isUpcoming={isUpcoming}
+              isRestocking={isRestocking}
               maxQuantityPerOrder={maxQuantityPerOrder}
             />
           </>

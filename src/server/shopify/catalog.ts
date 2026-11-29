@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SearchSeo } from "../../lib/catalog/types";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
+import { readRestocking, restockingField, restockingShape } from "./product-restocking";
 import {
   CatalogUnavailableError,
   ShopifyCollectionNotFoundError,
@@ -20,6 +21,7 @@ export interface ShopifyListItem {
   currency: string;
   image: string | null;
   available: boolean;
+  isRestocking?: true;
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
 }
@@ -37,6 +39,7 @@ export interface ShopifyCollectionProductItem extends ShopifyListItem {
 }
 const nodeSchema = z.object({
   ...releaseShape,
+  ...restockingShape,
   tags: z.array(z.string()),
   handle: z.string().min(1),
   title: z.string().min(1),
@@ -58,7 +61,7 @@ const nodeSchema = z.object({
 const extendedSchema = nodeSchema.extend({
   createdAt: z.string().datetime().nullable().optional(),
 });
-const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields}`;
+const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${restockingField}`;
 const extra = `createdAt`;
 const pagination = `pageInfo { hasNextPage endCursor }`;
 function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
@@ -66,6 +69,7 @@ function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
   const maxQuantityPerOrder = readPurchaseLimit(n.tags);
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
+    ...(readRestocking(n) ? { isRestocking: true } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     handle: n.handle,
     title: n.title,

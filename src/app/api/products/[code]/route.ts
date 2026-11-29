@@ -48,6 +48,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
           emotionTags: product.emotionTags,
           images: giftStyle?.image ? [giftStyle.image] : product.images,
           available: giftStyle?.available ?? product.isAvailable,
+          isRestocking: product.isRestocking,
           maxQuantityPerOrder: giftStyle ? 1 : product.maxQuantityPerOrder,
           ...(giftStyle ? { variantId: giftStyle.id, styleName: giftStyle.name } : {}),
         },

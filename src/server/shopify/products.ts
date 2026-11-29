@@ -4,6 +4,7 @@ import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE, type ToteGiftStyles } from "../../l
 import { parseDescriptionHtml, type DescriptionBlock } from "../../lib/description-html";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
+import { readRestocking, restockingField, restockingShape } from "./product-restocking";
 import {
   membershipSchema,
   money,
@@ -26,6 +27,7 @@ export interface ShopifyProductData {
   currency: string;
   variantId: string | null;
   available: boolean;
+  isRestocking?: true;
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
   collectionHandles: string[];
@@ -37,6 +39,7 @@ const productSchema = z.object({
   product: z
     .object({
       ...releaseShape,
+      ...restockingShape,
       id: z.string().min(1),
       tags: z.array(z.string()),
       title: z.string().min(1),
@@ -132,6 +135,7 @@ export async function fetchProductData(
       product(handle:$handle) {
         id tags title description descriptionHtml availableForSale seo { title description }
         ${releaseFields}
+        ${restockingField}
         images(first:10) { nodes { url } }
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
@@ -156,6 +160,7 @@ export async function fetchProductData(
   const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
+    ...(readRestocking(p) ? { isRestocking: true } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     ...(p.seo ? { seo: p.seo } : {}),
     ...(toteGift ? { toteGift } : {}),

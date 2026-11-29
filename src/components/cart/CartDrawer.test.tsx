@@ -156,6 +156,30 @@ describe("CartDrawer × live catalog (/api/products-backed)", () => {
     mockClose.mockClear();
   });
 
+  it("shows the restocking notice on the affected item and keeps checkout available", () => {
+    mockUseCart.mockReturnValue(
+      baseCart({
+        lines: [{ code: "noir", quantity: 1 }],
+        catalog: {
+          noir: {
+            code: "noir",
+            name: { zh: "诺尔", en: "NOIR" },
+            images: [],
+            priceCents: 4500,
+            currency: "USD",
+            available: true,
+            isRestocking: true,
+          },
+        },
+      }),
+    );
+    render(<CartDrawer />);
+    const item = screen.getByText("诺尔").closest("li");
+    expect(item).toHaveTextContent("restocking.label");
+    expect(item).toHaveTextContent("restocking.shippingHint");
+    expect(screen.getByRole("button", { name: "checkout" })).toBeEnabled();
+  });
+
   it("renders a cart line using the live catalog entry(name/price/image), not a bundled static import", () => {
     mockUseCart.mockReturnValue(
       baseCart({

@@ -181,6 +181,10 @@
       "next": "下一张"
     },
     "upcomingNotice": "即将揭晓，敬请期待",
+    "restocking": {
+      "label": "补货中",
+      "shippingHint": "发货时间可能延长"
+    },
     "launch": {
       "comingSoon": "即将开售",
       "opens": "开售时间",

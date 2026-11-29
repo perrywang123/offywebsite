@@ -19,6 +19,7 @@ function Probe() {
       <span data-testid="loaded">{String(catalogLoaded)}</span>
       <span data-testid="count">{String(count)}</span>
       <span data-testid="tote-style">{catalog[TOTE_GIFT_CODE]?.styleName}</span>
+      <span data-testid="restocking">{String(catalog.offy_redrush?.isRestocking)}</span>
     </div>
   );
 }
@@ -81,6 +82,29 @@ afterEach(() => {
 });
 
 describe("CartProvider 健壮性", () => {
+  it.each(["catalog", "detail"] as const)(
+    "keeps restocking status in current bag facts from %s",
+    async (source) => {
+      const restockingProduct = { ...PRODUCT, isRestocking: true };
+      const get = vi.fn(async (input: RequestInfo | URL) =>
+        Response.json(
+          String(input) === "/api/products"
+            ? { products: source === "catalog" ? [restockingProduct] : [] }
+            : { product: restockingProduct },
+        ),
+      );
+      vi.stubGlobal("fetch", get);
+      render(
+        <CartProvider>
+          <Probe />
+        </CartProvider>,
+      );
+      await waitFor(() => expect(screen.getByTestId("restocking")).toHaveTextContent("true"));
+      expect(lines()).toEqual([{ code: "offy_redrush", quantity: 2 }]);
+      expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]")).toEqual(lines());
+    },
+  );
+
   it("restores the explicitly selected tote style through the variant-aware market lookup", async () => {
     const variantId = "gid://shopify/ProductVariant/22";
     const gift = { code: TOTE_GIFT_CODE, quantity: 1, variantId };

@@ -38,6 +38,7 @@ export async function GET(request: Request) {
             emotionTags: p.emotionTags,
             images: p.images,
             available: p.isAvailable,
+            isRestocking: p.isRestocking,
             maxQuantityPerOrder: p.maxQuantityPerOrder,
           })),
         categories: series.map((s) => ({ code: s.slug, name: s.name })),

@@ -65,6 +65,8 @@ export interface Product {
   emotionTags: LocalizedStringList;
   featured: boolean;
   isAvailable: boolean;
+  /** A purchasable product whose Shopify status indicates delayed shipping. */
+  isRestocking?: true;
   isUpcoming: boolean;
   /** Planned release for a product with an active purchase gate. Null means unannounced. */
   releaseAt?: string | null;

@@ -181,6 +181,10 @@
       "next": "Next photo"
     },
     "upcomingNotice": "Revealing soon",
+    "restocking": {
+      "label": "Restocking",
+      "shippingHint": "May take longer to ship"
+    },
     "launch": {
       "comingSoon": "Coming soon",
       "opens": "Opens",

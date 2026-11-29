@@ -93,6 +93,35 @@ it("checks the Shopify launch before creating a cart, even for a variant that is
   expect(createCart).toHaveBeenCalledTimes(1);
 });
 
+it("applies the restocking notice only while the product is purchasable", async () => {
+  const facts = {
+    title: "Test product",
+    available: true,
+    isRestocking: true,
+    priceCents: 4390,
+    currency: "USD",
+    images: [],
+    collectionHandles: ["frontpage"],
+    variantId: "gid://shopify/ProductVariant/123",
+  };
+  mockedProductData.mockResolvedValue(facts);
+  expect(await getLiveProductByCode("test-product", "US")).toMatchObject({
+    isAvailable: true,
+    isUpcoming: false,
+    isRestocking: true,
+  });
+
+  mockedProductData.mockResolvedValue({ ...facts, available: false });
+  const soldOut = await getLiveProductByCode("test-product", "US");
+  expect(soldOut).toMatchObject({ isAvailable: false, isUpcoming: false });
+  expect(soldOut?.isRestocking).toBeUndefined();
+
+  mockedProductData.mockResolvedValue({ ...facts, releaseAt: null });
+  const upcoming = await getLiveProductByCode("test-product", "US");
+  expect(upcoming).toMatchObject({ isAvailable: false, isUpcoming: true });
+  expect(upcoming?.isRestocking).toBeUndefined();
+});
+
 it("passes product SEO through without replacing the real name or commerce", async () => {
   mockedProductData.mockResolvedValue({
     title: "Real product",

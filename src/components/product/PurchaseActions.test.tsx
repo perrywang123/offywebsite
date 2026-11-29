@@ -44,6 +44,15 @@ it("keeps Add to Bag as its existing one-unit action", () => {
   expect(state.add).toHaveBeenCalledWith("current", 1);
   expect(state.startCheckout).not.toHaveBeenCalled();
 });
+it("keeps both purchase actions available with a restocking notice", () => {
+  render(<PurchaseActions {...props} isRestocking />);
+  expect(screen.getByText("restocking.label")).toBeVisible();
+  expect(screen.getByText("restocking.shippingHint")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "addToBag" }));
+  fireEvent.click(screen.getByRole("button", { name: "buyNow" }));
+  expect(state.add).toHaveBeenCalledWith("current", 1);
+  expect(state.startCheckout).toHaveBeenCalledWith([{ code: "current", quantity: 1 }]);
+});
 it("prevents a second limited unit in the bag while Buy Now still submits only one unit", () => {
   state.savedQuantity = 1;
   render(<PurchaseActions {...props} maxQuantityPerOrder={1} />);
@@ -77,10 +86,12 @@ it.each(["blocked", "destinationChanged"])("gives a refresh action on %s", (key)
   expect(screen.getByRole("button", { name: "refreshProduct" })).toBeEnabled();
 });
 it("disables both actions when sold out and omits actions for upcoming", () => {
-  const { rerender } = render(<PurchaseActions {...props} isAvailable={false} />);
+  const { rerender } = render(<PurchaseActions {...props} isRestocking isAvailable={false} />);
   expect(screen.getAllByRole("button")).toHaveLength(2);
   expect(screen.getByRole("button", { name: "outOfStock" })).toBeDisabled();
   expect(screen.getAllByRole("button").every((b) => b.hasAttribute("disabled"))).toBe(true);
-  rerender(<PurchaseActions {...props} isUpcoming />);
+  expect(screen.queryByText("restocking.label")).not.toBeInTheDocument();
+  rerender(<PurchaseActions {...props} isRestocking isUpcoming />);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByText("restocking.label")).not.toBeInTheDocument();
 });

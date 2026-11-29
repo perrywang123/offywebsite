@@ -5,6 +5,7 @@ import Image from "next/image";
 import { CountryTrigger } from "@/components/market/CountrySelector";
 import { UnavailableBagLine } from "@/components/cart/UnavailableBagLine";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
+import { RestockingNotice } from "@/components/product/RestockingNotice";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { cartTotal, formatPrice } from "@/lib/pricing";
@@ -196,6 +197,7 @@ export function CartDrawer() {
                         ? `Gift · ${product.styleName}`
                         : formatPrice(product.priceCents, product.currency, locale)}
                     </p>
+                    {product.isRestocking && <RestockingNotice className="mt-1 mb-2" />}
                     {product.styleName && (
                       <Link
                         href={toteGiftPath(line.variantId)}
