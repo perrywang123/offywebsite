@@ -140,6 +140,60 @@ it("keeps staged images private until a valid publish and serves the persisted r
   expect(loadHomeContent(db).content.hero[5].image).toBe(upload.image);
 });
 
+it("publishes mobile banner artwork atomically and preserves untouched hero slides", async () => {
+  const db = testDb();
+  const original = loadHomeContent(db);
+  const uploaded = await storeHomeImage(
+    db,
+    new Request("https://offy.test/upload", {
+      method: "POST",
+      body: new Uint8Array(readFileSync("public/assets/brand/is-offy-logo.png")),
+    }),
+  );
+  const mediaId = uploaded.image.split("/").at(-1)!;
+  const input = {
+    ...original,
+    content: {
+      ...original.content,
+      hero: original.content.hero.map((slide, index) =>
+        index === 2
+          ? {
+              ...slide,
+              design: {
+                heading: "Princess Series",
+                supporting: "Romanticize the Everyday",
+                desktop: { layout: "overlay" },
+                mobile: { layout: "caption", aspect: "portrait" },
+                mobileImage: uploaded.image,
+              },
+            }
+          : slide,
+      ),
+    },
+  };
+
+  const invalid = structuredClone(input);
+  invalid.content.hero[2].design!.mobileImage = `/api/home-media/${"a".repeat(64)}`;
+  await expect(publishHomeContent(db, invalid, "admin-test")).rejects.toThrow(
+    "homepage_image_missing",
+  );
+  expect(homeImageResponse(db, mediaId).status).toBe(404);
+  expect(loadHomeContent(db)).toEqual(original);
+
+  const saved = await publishHomeContent(db, input, "admin-test");
+  const live = configuredHero(saved.content);
+  expect(live[2]).toMatchObject({
+    image: original.content.hero[2].image,
+    href: original.content.hero[2].href,
+    design: { mobileImage: uploaded.image, showButton: false },
+  });
+  expect(live.filter((_, index) => index !== 2)).toEqual(
+    configuredHero(original.content).filter((_, index) => index !== 2),
+  );
+  expect(homeImageResponse(db, mediaId).status).toBe(200);
+  expect(loadHomeContent(db)).toEqual(saved);
+});
+
 it("rejects oversized and invalid image payloads", async () => {
   const db = testDb();
   const upload = (body: BodyInit) =>

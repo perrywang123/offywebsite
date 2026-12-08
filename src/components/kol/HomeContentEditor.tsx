@@ -21,6 +21,7 @@ import {
   type HomeContent,
   type HomeContentVersion,
 } from "@/lib/home-content";
+import { HeroDesignEditor } from "./HeroDesignEditor";
 
 const path = "home-config";
 const sections = [
@@ -206,6 +207,7 @@ export function HomeContentEditor({
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
+  const [designSlide, setDesignSlide] = useState<string | null>(null);
   const launchHelpId = useId();
   const newSlideFocus = useRef<string | null>(null);
   const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(published?.content));
@@ -495,7 +497,7 @@ export function HomeContentEditor({
                         />
                       </label>
                     )}
-                    {usesOriginal && preset?.promo && (
+                    {!slide.design && usesOriginal && preset?.promo && (
                       <>
                         <label>
                           活动引导语
@@ -527,6 +529,43 @@ export function HomeContentEditor({
                       </>
                     )}
                   </ImageFields>
+                  <div className="hero-design-disclosure">
+                    <button
+                      type="button"
+                      aria-expanded={designSlide === slide.id}
+                      onClick={() => setDesignSlide(designSlide === slide.id ? null : slide.id)}
+                    >
+                      Edit design
+                    </button>
+                  </div>
+                  {designSlide === slide.id && (
+                    <HeroDesignEditor
+                      slide={slide}
+                      promotion={draft.promotion}
+                      siteUrl={siteUrl}
+                      templates={draft.heroLayouts ?? []}
+                      onChange={(design) => update({ design })}
+                      onUpload={(file, changeImage) => void upload(file, changeImage)}
+                      onSaveLayout={(layout) =>
+                        edit((content) => {
+                          content.heroLayouts = [...(content.heroLayouts ?? []), layout];
+                        })
+                      }
+                      onDuplicate={(design) => {
+                        const id = crypto.randomUUID();
+                        newSlideFocus.current = id;
+                        edit((content) => {
+                          content.hero.push({
+                            ...slide,
+                            id,
+                            alt: slide.alt || label,
+                            design: structuredClone(design),
+                          });
+                        });
+                        setDesignSlide(id);
+                      }}
+                    />
+                  )}
                 </section>
               );
             })}

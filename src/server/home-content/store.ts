@@ -76,9 +76,12 @@ export async function publishHomeContent(
   const { hero, latest } = edit.content;
   const ids = [
     ...new Set(
-      [...hero, latest.feature, ...latest.items]
-        .map((item) => item.image)
-        .filter((image) => image.startsWith(homeMediaPrefix))
+      [
+        ...hero.flatMap((slide) => [slide.image, slide.design?.mobileImage]),
+        latest.feature.image,
+        ...latest.items.map((item) => item.image),
+      ]
+        .filter((image): image is string => Boolean(image?.startsWith(homeMediaPrefix)))
         .map((image) => image.slice(homeMediaPrefix.length)),
     ),
   ];

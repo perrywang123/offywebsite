@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, createEvent, act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
+import { bannerDesignSchema } from "@/lib/hero-design";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, string | number>) =>
@@ -23,6 +24,9 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 vi.mock("next/image", () => ({
+  getImageProps: ({ src, alt }: { src: string; alt: string }) => ({
+    props: { src, srcSet: `${src} 1x`, alt },
+  }),
   default: ({ alt, src }: { alt: string; src: string }) => (
     // eslint-disable-next-line @next/next/no-img-element
     <img alt={alt} src={typeof src === "string" ? src : ""} />
@@ -121,6 +125,35 @@ function controlledClock() {
 }
 
 describe("HeroCarousel", () => {
+  it("uses responsive artwork and preserves the single slide link with an opt-in CTA", () => {
+    const design = {
+      ...bannerDesignSchema.parse({
+        heading: "Holiday preview",
+        buttonLabel: "See the series",
+        desktop: { headingStyle: { color: "", point: { x: 15, y: 80 } } },
+      }),
+      mobileImage: "/assets/hero/holiday-portrait.jpg",
+    };
+    const slide = { ...slides[4], design };
+    const { container, rerender } = render(<HeroCarousel slides={[slide]} locale="en" />);
+    expect(container.querySelector("picture source")).toHaveAttribute(
+      "srcset",
+      "/assets/hero/holiday-portrait.jpg 1x",
+    );
+    expect(container.querySelectorAll("[data-banner-cta]")).toHaveLength(0);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+
+    rerender(
+      <HeroCarousel slides={[{ ...slide, design: { ...design, showButton: true } }]} locale="en" />,
+    );
+    expect(container.querySelector("[data-banner-cta]")).toHaveTextContent("See the series");
+    expect(container.querySelector("[data-layer=heading]")?.parentElement).toContainElement(
+      container.querySelector("[data-banner-cta]"),
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/collections/playful-life");
+    expect(container.querySelector("a a")).toBeNull();
+  });
+
   it("reserves artwork space for the indicators only while multiple slides are enabled", () => {
     const artwork = {
       image: "/assets/hero/campaign.jpg",

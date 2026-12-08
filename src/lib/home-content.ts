@@ -2,6 +2,7 @@ import { z } from "zod";
 import { common } from "../../messages/en.json";
 import { heroSlides, newsFeature, newsItems, type HeroSlideData } from "./content";
 import { getProductHandleAlias } from "./catalog";
+import { bannerDesignSchema, bannerLayoutLibrarySchema } from "./hero-design";
 
 export const homeMediaPrefix = "/api/home-media/";
 export const homeMediaId = /^[a-f0-9]{64}$/;
@@ -18,7 +19,7 @@ function httpsUrl(value: string) {
   }
 }
 
-function isDestination(value: string) {
+export function isHomeDestination(value: string) {
   if (!value.startsWith("/")) return Boolean(httpsUrl(value));
   return (
     !value.startsWith("//") &&
@@ -44,12 +45,12 @@ const requiredHref = z
   .string()
   .trim()
   .max(2048)
-  .refine(isDestination, "请输入站内路径或 HTTPS 链接");
+  .refine(isHomeDestination, "请输入站内路径或 HTTPS 链接");
 const optionalHref = z
   .string()
   .trim()
   .max(2048)
-  .refine((value) => !value || isDestination(value), "请输入站内路径或 HTTPS 链接");
+  .refine((value) => !value || isHomeDestination(value), "请输入站内路径或 HTTPS 链接");
 const launchHandle = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,199}$/);
 const latestCardFields = {
   image,
@@ -77,6 +78,7 @@ const heroConfig = z
       href: optionalHref,
       alt: z.string().trim().max(160),
       enabled: z.boolean(),
+      design: bannerDesignSchema.extend({ mobileImage: image.optional() }).optional(),
     }),
   )
   .transform((slides, context) => {
@@ -103,6 +105,7 @@ const heroConfig = z
 const homeContentSchema = z
   .strictObject({
     hero: heroConfig,
+    heroLayouts: bannerLayoutLibrarySchema.optional(),
     promotion: z.strictObject({
       kicker: z.string().trim().max(100),
       title: z.string().trim().max(160),
@@ -145,7 +148,19 @@ const homeContentSchema = z
           message: "请填写图片说明",
         });
       }
-      if (original?.promo && slide.image === original.image && !content.promotion.title) {
+      if (slide.design?.showButton && (!slide.design.buttonLabel || !slide.href)) {
+        context.addIssue({
+          code: "custom",
+          path: ["hero", index, "design", "buttonLabel"],
+          message: "开启按钮时请填写 Button label 和跳转链接",
+        });
+      }
+      if (
+        !slide.design &&
+        original?.promo &&
+        slide.image === original.image &&
+        !content.promotion.title
+      ) {
         context.addIssue({
           code: "custom",
           path: ["promotion", "title"],
@@ -162,6 +177,7 @@ export const homeContentVersionSchema = z.strictObject({
 
 export type HomeContent = z.infer<typeof homeContentSchema>;
 export type HomeContentVersion = z.infer<typeof homeContentVersionSchema>;
+export type HomeHeroSlide = HomeContent["hero"][number];
 
 export function defaultHomeContent(): HomeContent {
   const promotion = getHeroPreset("promotion")!.promo!;
@@ -196,6 +212,11 @@ export function configuredHero(content: HomeContent): HeroSlideData[] {
     if (!slide.enabled) return [];
     const href = slide.href || undefined;
     const original = getHeroPreset(slide.id);
+    if (slide.design) {
+      return [
+        { image: slide.image, imageAlt: slide.alt, bg: "#efefef", href, design: slide.design },
+      ];
+    }
     if (!original || slide.image !== original.image) {
       return [{ image: slide.image, imageAlt: slide.alt, bg: "#efefef", href }];
     }

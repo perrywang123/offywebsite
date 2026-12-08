@@ -47,6 +47,42 @@ it("adds, removes and publishes hero images while retaining their own settings",
   expect(sent.content.latest).toEqual(initial.content.latest);
 });
 
+it("edits a real banner in draft, previews a phone layout, and only publishes when asked", async () => {
+  const initial = { revision: 1, content: defaultHomeContent() };
+  const request = vi.fn(async (_path: string, body?: unknown) =>
+    body ? { ...(body as HomeContentVersion), revision: 2 } : initial,
+  );
+  render(
+    <HomeContentEditor siteUrl="https://offy.test" request={request} onSessionExpired={vi.fn()} />,
+  );
+  const banner = within(await screen.findByRole("region", { name: "Dress-up Series" }));
+  const save = screen.getByRole("button", { name: "保存并发布" });
+  fireEvent.click(banner.getByRole("button", { name: "Edit design" }));
+  expect(save).toBeDisabled();
+
+  fireEvent.click(banner.getByRole("button", { name: "Mobile" }));
+  fireEvent.click(banner.getByRole("radio", { name: "Image above text" }));
+  fireEvent.click(banner.getByRole("button", { name: "Copy" }));
+  fireEvent.change(banner.getByLabelText("Heading"), { target: { value: "A winter preview" } });
+  const preview = within(banner.getByRole("region", { name: "Banner preview" }));
+  expect(preview.getByText("A winter preview")).toBeVisible();
+  expect(banner.queryByLabelText("Button label")).not.toBeInTheDocument();
+  fireEvent.click(banner.getByRole("checkbox", { name: "Show button" }));
+  fireEvent.change(banner.getByLabelText("Button label"), { target: { value: "Explore" } });
+  expect(preview.getByText("Explore")).toBeVisible();
+  expect(request).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(save);
+  await screen.findByText("已发布，刷新首页即可查看。");
+  const sent = request.mock.calls[1][1] as HomeContentVersion;
+  expect(sent.content.hero.slice(0, 4)).toEqual(initial.content.hero.slice(0, 4));
+  expect(sent.content.hero[4]).toMatchObject({
+    href: initial.content.hero[4].href,
+    design: { heading: "A winter preview", mobile: { layout: "caption" }, showButton: true },
+  });
+  expect(sent.content.latest).toEqual(initial.content.latest);
+});
+
 async function openLatestEditor(request: (path: string, body?: unknown) => Promise<unknown>) {
   render(
     <HomeContentEditor siteUrl="https://offy.test" request={request} onSessionExpired={vi.fn()} />,

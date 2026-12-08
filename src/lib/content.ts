@@ -105,6 +105,7 @@ export interface HeroSlideData {
   imageAlt?: string;
   bg: string;
   href?: string;
+  design?: import("./hero-design").BannerDesign & { mobileImage?: string };
   /** 屏 1 专用:展示 is.offy 手写体字标 PNG + slogan。 */
   wordmark?: boolean;
   /** 主文案(slogan),双语;允许用 "\n" 显式换行。 */

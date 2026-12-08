@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { HeroSlideData } from "@/lib/content";
+import { CustomHeroBanner } from "./CustomHeroBanner";
 import styles from "./HeroCarousel.module.css";
 
 export type HeroSlide = HeroSlideData;
@@ -93,6 +94,20 @@ export function HeroCarousel({
     );
 
   const renderSlide = (s: HeroSlide, index: number) => {
+    if (s.design) {
+      return wrapScreenLink(
+        s,
+        <div className={styles.designedSlide}>
+          <CustomHeroBanner
+            design={s.design}
+            image={s.image}
+            alt={s.imageAlt ?? ""}
+            hasDestination={Boolean(s.href)}
+            priority={index === 0}
+          />
+        </div>,
+      );
+    }
     if (s.wordmark) {
       const lines = (locale === "zh" ? s.text?.zh : s.text?.en)?.split("\n") ?? [];
       return wrapScreenLink(
@@ -193,7 +208,7 @@ export function HeroCarousel({
       </div>
       {hasIndicators && (
         <div
-          className={`${styles.indicators} ${slides[active]?.wordmark || slides[active]?.dark ? styles.lightIndicators : ""} ${hasExtendedIndicators ? styles.extendedIndicators : ""}`}
+          className={`${styles.indicators} ${slides[active]?.wordmark || slides[active]?.dark ? styles.lightIndicators : ""} ${slides[active]?.design ? styles.designedIndicators : ""} ${hasExtendedIndicators ? styles.extendedIndicators : ""}`}
           role="tablist"
           aria-label={t("heroSlidesLabel")}
         >
