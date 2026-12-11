@@ -6,6 +6,7 @@ export const giftRulePath = "/api/internal/shopify/gift-rules";
 export const giftRuleSignature = "offy-gift-rules-v1:";
 export const giftRuleEndpoint = "http://admin:3000" + giftRulePath;
 export const TOTE_GIFT_RULE_ID = "gid://shopify/DiscountAutomaticNode/1698716287265";
+export const SWAN_QUEEN_GIFT_RULE_ID = "gid://shopify/DiscountAutomaticNode/1699172253985";
 
 const productId = z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/);
 const variantId = z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/);

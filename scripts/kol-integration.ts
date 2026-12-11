@@ -13,9 +13,13 @@ import { randomUUID, createHmac, scryptSync } from "node:crypto";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { SWAN_QUEEN_GIFT_CODE } from "../src/lib/order-gifts";
+import { SWAN_QUEEN_GIFT_RULE_ID } from "../src/server/shopify/gift-rules";
+
 async function main() {
   const collabs = process.env.OFFY_TEST_COLLABS === "true";
   const meta = process.env.OFFY_TEST_META === "true";
+  const giftPreview = process.env.OFFY_TEST_GIFTS === "true";
   const metaReceived: unknown[] = [],
     pixelReceived: unknown[] = [];
   let metaObservationFailures = 0;
@@ -28,7 +32,7 @@ async function main() {
   if (!directory.startsWith(join(tmpdir(), "offy-kol-integration-")))
     throw new Error("Only isolated integration directories may be reused");
   const dbPath = join(directory, "test.db");
-  const appPort = meta ? 4510 : 3900,
+  const appPort = giftPreview ? 3940 : meta ? 4510 : 3900,
     publicPort = appPort + 1,
     adminPort = appPort + 2,
     mockPort = appPort + 3;
@@ -61,27 +65,101 @@ async function main() {
     pageInfo = { hasNextPage: false, endCursor: null };
   const product = {
     id: "gid://shopify/Product/999",
-    handle: "integration-sample",
-    title: "OFFY Integration Sample",
+    handle: giftPreview ? "offy_redrush" : "integration-sample",
+    title: giftPreview ? "NEON RUSH" : "OFFY Integration Sample",
     tags: [],
     description: "Isolated mock Shopify product. No real purchase.",
     descriptionHtml: "<p>Isolated mock Shopify product. No real purchase.</p>",
     availableForSale: true,
     createdAt: "2026-01-01T00:00:00Z",
-    featuredImage: { url: `${site}/assets/hero/hero-brand.jpg` },
-    images: { nodes: [{ url: `${site}/assets/hero/hero-brand.jpg` }] },
+    featuredImage: {
+      url: `${site}${giftPreview ? "/assets/news/news-02.jpg" : "/assets/hero/hero-brand.jpg"}`,
+    },
+    images: {
+      nodes: [
+        {
+          url: `${site}${giftPreview ? "/assets/news/news-02.jpg" : "/assets/hero/hero-brand.jpg"}`,
+        },
+      ],
+    },
     variants: {
       nodes: [
         {
           id: "gid://shopify/ProductVariant/999",
           sku: "TEST-ONLY",
           availableForSale: true,
-          price: { amount: "100.00", currencyCode: "USD" },
+          price: { amount: giftPreview ? "45.90" : "100.00", currencyCode: "USD" },
         },
       ],
     },
     collections: { nodes: [{ handle: "frontpage" }], pageInfo },
   };
+  const reward = {
+    ...product,
+    id: "gid://shopify/Product/997",
+    handle: SWAN_QUEEN_GIFT_CODE,
+    title: "BUY 6 OFFY, GET A FREE LIMITED-EDITION SWAN QUEEN",
+    description: "A limited-edition OFFY in a white dress with a polka dot bow.",
+    descriptionHtml: "<p>A limited-edition OFFY in a white dress with a polka dot bow.</p>",
+    featuredImage: { url: `${site}/assets/news/news-swan-queen.jpg` },
+    images: { nodes: [{ url: `${site}/assets/news/news-swan-queen.jpg` }] },
+    variants: {
+      nodes: [
+        {
+          ...product.variants.nodes[0],
+          id: "gid://shopify/ProductVariant/997",
+          price: { amount: "0.00", currencyCode: "USD" },
+          currentlyNotInStock: false,
+        },
+      ],
+    },
+    collections: { nodes: [], pageInfo },
+  };
+  const accessory = {
+    ...product,
+    id: "gid://shopify/Product/996",
+    handle: "demo-accessory",
+    title: "Demo Accessory",
+    description: "This item is outside the reward's qualifying products.",
+    descriptionHtml: "<p>This item is outside the reward's qualifying products.</p>",
+    variants: {
+      nodes: [
+        {
+          ...product.variants.nodes[0],
+          id: "gid://shopify/ProductVariant/996",
+          price: { amount: "15.00", currencyCode: "USD" },
+        },
+      ],
+    },
+  };
+  const products = giftPreview ? [product, reward, accessory] : [product];
+  const giftSelectors = (ids: string[]) => ({
+    __typename: "DiscountProducts",
+    products: { nodes: ids.map((id) => ({ id })), pageInfo },
+    productVariants: { nodes: [], pageInfo },
+  });
+  const swanGiftDiscount = {
+    id: SWAN_QUEEN_GIFT_RULE_ID,
+    automaticDiscount: {
+      __typename: "DiscountAutomaticBxgy",
+      status: "ACTIVE",
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: null,
+      usesPerOrderLimit: "1",
+      context: { __typename: "DiscountBuyerSelectionAll" },
+      customerBuys: {
+        isOneTimePurchase: true,
+        value: { quantity: "6" },
+        items: giftSelectors([product.id]),
+      },
+      customerGets: {
+        appliesOnOneTimePurchase: true,
+        value: { quantity: { quantity: "1" }, effect: { percentage: 1 } },
+        items: giftSelectors([reward.id]),
+      },
+    },
+  };
+  type MockCartRow = { quantity: number; title: string; amount: string };
   const campaignId = "gid://shopify/DiscountCodeNode/900",
     discount = {
       __typename: "DiscountCodeBasic",
@@ -95,7 +173,7 @@ async function main() {
     jobs = new Map<string, { code: string; polls: number }>(),
     carts = new Map<
       string,
-      { attributes: Array<{ key: string; value: string }>; quantity: number }
+      { attributes: Array<{ key: string; value: string }>; quantity: number; rows?: MockCartRow[] }
     >();
   // Minimal mock facts are intentionally confined to this test process.
   interface MockOrder {
@@ -344,6 +422,12 @@ async function main() {
         if (!cart) throw new Error("cart_missing");
         if (req.method === "GET") {
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+          if (giftPreview && cart.rows) {
+            res.end(
+              `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Offy gift checkout demo</title><body style="font:16px system-ui;background:#efefef;padding:6vh 8vw;color:#1d1915"><p>OFFY / LOCAL DEMO</p><h1>Mock Shopify checkout</h1><ul>${cart.rows.map(({ title, quantity, amount }) => `<li>${title} × ${quantity} · USD ${amount}</li>`).join("")}</ul><p>No real order or payment is created.</p><a href="${site}/cart">Back to bag</a></body></html>`,
+            );
+            return;
+          }
           res.end(
             `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Isolated Shopify checkout</title><body style="font:16px system-ui;background:#efefef;padding:6vh 8vw;color:#1d1915"><p>OFFY / ISOLATED INTEGRATION</p><h1>Mock Shopify checkout</h1><p>No real charge. No production Shopify requests.</p><p>OFFY Integration Sample × ${cart.quantity} · USD ${(cart.quantity * 100).toFixed(2)}</p><form method="POST"><label>Discount code <input name="code" value="ELI-FANS" style="padding:12px;font:inherit"></label><p>Any valid fan code applies 10%; coupon ownership does not change link attribution.</p><button style="padding:14px 28px;font:inherit" type="submit">Pay test order</button></form></body></html>`,
           );
@@ -496,15 +580,58 @@ async function main() {
               }
             : null,
         };
+      } else if (giftPreview && q.includes("OffyGiftRules")) {
+        data = {
+          nodes: v.ids.map((id: string) =>
+            id === SWAN_QUEEN_GIFT_RULE_ID ? swanGiftDiscount : null,
+          ),
+        };
       } else if (q.includes("CartCreate")) {
         if (checkoutMode === "http_error")
           return send(res, { errors: [{ message: "Isolated rate limit" }] }, 429);
         if (checkoutMode === "graphql_error")
           return send(res, { errors: [{ message: "Isolated GraphQL failure" }] });
         const token = randomUUID();
+        const cartLines = (v.lines as { merchandiseId: string; quantity: number }[]).map(
+          (line, i) => {
+            const selected =
+              products.find(({ variants }) => variants.nodes[0].id === line.merchandiseId) ??
+              product;
+            const variant = selected.variants.nodes[0];
+            return {
+              id: `gid://shopify/CartLine/${i}`,
+              quantity: line.quantity,
+              merchandise: {
+                id: line.merchandiseId,
+                title: "Default Title",
+                sku: "TEST-ONLY",
+                product: { handle: selected.handle, title: selected.title },
+              },
+              cost: {
+                amountPerQuantity: variant.price,
+                totalAmount: {
+                  amount: (line.quantity * Number(variant.price.amount)).toFixed(2),
+                  currencyCode: "USD",
+                },
+              },
+            };
+          },
+        );
         carts.set(token, {
           attributes: v.attributes ?? [],
           quantity: v.lines.reduce((n: number, l: { quantity: number }) => n + l.quantity, 0),
+          ...(giftPreview
+            ? {
+                rows: cartLines.map((line) => ({
+                  quantity: line.quantity,
+                  title:
+                    line.merchandise.product.handle === SWAN_QUEEN_GIFT_CODE
+                      ? "SWAN QUEEN"
+                      : line.merchandise.product.title,
+                  amount: line.cost.totalAmount.amount,
+                })),
+              }
+            : {}),
         });
         data = {
           cartCreate: {
@@ -520,26 +647,7 @@ async function main() {
                   ? 0
                   : v.lines.reduce((n: number, l: { quantity: number }) => n + l.quantity, 0),
               lines: {
-                nodes:
-                  checkoutMode === "warning"
-                    ? []
-                    : v.lines.map((l: { merchandiseId: string; quantity: number }, i: number) => ({
-                        id: `gid://shopify/CartLine/${i}`,
-                        quantity: l.quantity,
-                        merchandise: {
-                          id: l.merchandiseId,
-                          title: "Default Title",
-                          sku: "TEST-ONLY",
-                          product: { handle: product.handle, title: product.title },
-                        },
-                        cost: {
-                          amountPerQuantity: { amount: "100.00", currencyCode: "USD" },
-                          totalAmount: {
-                            amount: (l.quantity * 100).toFixed(2),
-                            currencyCode: "USD",
-                          },
-                        },
-                      })),
+                nodes: checkoutMode === "warning" ? [] : cartLines,
                 pageInfo,
               },
               cost: {
@@ -562,7 +670,7 @@ async function main() {
         };
         res.setHeader("x-request-id", `integration-cart-${token}`);
       } else if (q.includes("ProductEnrich"))
-        data = { product: v.handle === product.handle ? product : null };
+        data = { product: products.find(({ handle }) => handle === v.handle) ?? null };
       else if (q.includes("CollectionProducts"))
         data = {
           collectionByHandle: {
@@ -583,7 +691,7 @@ async function main() {
           },
         };
       else if (q.includes("ProductsOutsideCollections") || q.includes("ProductList"))
-        data = { products: { nodes: [product], pageInfo } };
+        data = { products: { nodes: products, pageInfo } };
       else return send(res, { errors: [{ message: "Unsupported integration query" }] }, 400);
       send(res, { data });
     } catch (e) {
@@ -712,6 +820,9 @@ async function main() {
         SHOPIFY_TEST_ORIGIN: mock,
         SHOPIFY_API_VERSION: "2026-07",
         SHOPIFY_MARKET_COUNTRY: "US",
+        SHOPIFY_GIFT_RULES_URL: giftPreview
+          ? `http://localhost:${appPort}/api/internal/shopify/gift-rules`
+          : "",
         STRIPE_SECRET_KEY: "",
         STRIPE_WEBHOOK_SECRET: "",
         PAYPAL_CLIENT_ID: "",

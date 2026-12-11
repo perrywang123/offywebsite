@@ -12,6 +12,7 @@ import type { CartLine as CheckoutItemInput } from "@/lib/cart";
 export interface CheckoutBlockedItem {
   code: string;
   reason?: CheckoutItemFailure["reason"];
+  minimum?: number;
 }
 export interface CheckoutRedirectState {
   destinationChanged: boolean;

@@ -3,32 +3,40 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { CartLine } from "@/lib/cart";
+import { isOrderGiftCode, type OrderGiftCode } from "@/lib/order-gifts";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE } from "@/lib/tote-gift";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
 
 const eligibilitySchema = z.object({
+  minimum: z.number().int().positive(),
   qualifyingQuantity: z.number().int().nonnegative(),
   availableVariantIds: z.array(z.string().regex(SHOPIFY_VARIANT_ID)),
 });
 
 type Eligibility = z.infer<typeof eligibilitySchema>;
 
-export function useToteGiftEligibility(lines: readonly CartLine[], enabled = true) {
+export function useOrderGiftEligibility(
+  code: OrderGiftCode,
+  lines: readonly CartLine[],
+  enabled = true,
+) {
   const market = useOptionalMarket();
   const country = market?.state.country;
   const ready = market?.ready ?? true;
   const reloadDestination = market?.reloadDestination;
   const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{ key: string; data: Eligibility | null }>();
-  const body = JSON.stringify(lines.filter(({ code }) => code !== TOTE_GIFT_CODE));
-  const key = JSON.stringify([country, body, attempt]);
+  const body = JSON.stringify(lines.filter(({ code }) => !isOrderGiftCode(code)));
+  const key = JSON.stringify([code, country, body, attempt]);
 
   useEffect(() => {
     if (!enabled || !ready) return;
     const controller = new AbortController();
     const check = async () => {
       try {
-        const response = await fetch("/api/cart/tote-gift", {
+        const path =
+          code === TOTE_GIFT_CODE ? "/api/cart/tote-gift" : `/api/cart/order-gift/${code}`;
+        const response = await fetch(path, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -48,7 +56,7 @@ export function useToteGiftEligibility(lines: readonly CartLine[], enabled = tru
     };
     void check();
     return () => controller.abort();
-  }, [body, country, enabled, key, ready, reloadDestination]);
+  }, [body, code, country, enabled, key, ready, reloadDestination]);
 
   const data = ready && enabled && settled?.key === key ? settled.data : undefined;
   return { data, retry: () => setAttempt((value) => value + 1) };

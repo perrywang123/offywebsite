@@ -7,6 +7,7 @@ import {
   giftRuleEndpoint,
   giftRulePath,
   giftRuleSignature,
+  SWAN_QUEEN_GIFT_RULE_ID,
   TOTE_GIFT_RULE_ID,
   type GiftRule,
 } from "./gift-rules";
@@ -29,7 +30,7 @@ const offyGiftTiers: GiftPresentation[] = [
     rewardTitle: /tote bag/i,
   },
   {
-    id: "gid://shopify/DiscountAutomaticNode/1699172253985",
+    id: SWAN_QUEEN_GIFT_RULE_ID,
     name: "SWAN QUEEN",
     rewardTitle: /swan queen/i,
   },

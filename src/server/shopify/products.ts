@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SearchSeo } from "../../lib/catalog/types";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE, type ToteGiftStyles } from "../../lib/tote-gift";
+import { SWAN_QUEEN_GIFT_CODE } from "../../lib/order-gifts";
 import { parseDescriptionHtml, type DescriptionBlock } from "../../lib/description-html";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
@@ -126,6 +127,7 @@ export async function fetchProductData(
 ): Promise<ShopifyProductData | null> {
   const cc = normalizeCountry(country);
   const isToteGift = handle === TOTE_GIFT_CODE;
+  const isSwanGift = handle === SWAN_QUEEN_GIFT_CODE;
   const data = validated(
     productSchema,
     await storefrontRequest(
@@ -140,7 +142,8 @@ export async function fetchProductData(
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
           nodes { id sku availableForSale price { amount currencyCode }
-            ${isToteGift ? "selectedOptions { name value } image { url } currentlyNotInStock" : ""}
+            ${isToteGift ? "selectedOptions { name value } image { url }" : ""}
+            ${isToteGift || isSwanGift ? "currentlyNotInStock" : ""}
           }
           ${isToteGift ? "pageInfo { hasNextPage endCursor }" : ""}
         }
@@ -174,7 +177,9 @@ export async function fetchProductData(
     variantId: variant.id,
     available: toteGift
       ? toteGift.styles.some((style) => style.available)
-      : p.availableForSale && variant.availableForSale,
+      : p.availableForSale &&
+        variant.availableForSale &&
+        (!isSwanGift || !variant.currentlyNotInStock),
     collectionHandles: p.collections.nodes.map((n) => n.handle),
     sku: variant.sku || null,
   };

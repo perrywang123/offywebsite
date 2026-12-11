@@ -10,7 +10,7 @@ function req(body: unknown): Request {
   });
 }
 
-const validItems = [{ code: "swan-princess", quantity: 1 }];
+const validItems = [{ code: "offy_redrush", quantity: 1 }];
 
 describe("POST /api/payments/checkout", () => {
   it.each([

@@ -11,9 +11,10 @@ import { cartTotal, formatPrice } from "@/lib/pricing";
 import { useCart, type CartCatalogEntry } from "@/components/cart/CartProvider";
 import { useCheckoutRedirect } from "@/components/cart/useCheckoutRedirect";
 import { BagCheckoutBlocked } from "@/components/cart/BagCheckoutBlocked";
-import { BagToteGiftNotice, useBagToteGiftCheck } from "@/components/cart/BagToteGiftNotice";
+import { BagGiftNotice, useBagGiftChecks } from "@/components/cart/BagGiftNotice";
 import type { CartLine } from "@/lib/cart";
 import { TOTE_GIFT_CODE, toteGiftPath } from "@/lib/tote-gift";
+import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export default function CartPage() {
   // 否则本地完全没有记录的新商品(如本次新发现的 noir/wander/fable 等)
@@ -24,7 +25,7 @@ export default function CartPage() {
   const ta = useTranslations("common.actions");
   // 与购物袋抽屉保持同一条链路:直接去 Shopify 结算页,失败时原地重试。
   const checkout = useCheckoutRedirect(refresh);
-  const giftCheck = useBagToteGiftCheck(lines, catalogStatus === "ready");
+  const giftChecks = useBagGiftChecks(lines, catalogStatus === "ready");
   const removeLine = (code: string) => {
     checkout.clearBlocked();
     remove(code);
@@ -41,7 +42,7 @@ export default function CartPage() {
   // 行价按各行自己的币种显示;小计由 cartTotal 汇总(混币时不硬加,只置位提示)。
   const subtotal = cartTotal(
     items.map((x) => ({
-      priceCents: x.product.priceCents,
+      priceCents: x.line.code === SWAN_QUEEN_GIFT_CODE ? 0 : x.product.priceCents,
       currency: x.product.currency,
       quantity: x.line.quantity,
     })),
@@ -114,7 +115,9 @@ export default function CartPage() {
                   <p className="text-ink-muted text-sm">
                     {product.styleName
                       ? `Gift · ${product.styleName}`
-                      : formatPrice(product.priceCents, product.currency, locale)}
+                      : line.code === SWAN_QUEEN_GIFT_CODE
+                        ? "Gift"
+                        : formatPrice(product.priceCents, product.currency, locale)}
                   </p>
                   {product.isRestocking && <RestockingNotice className="mt-1 mb-2" />}
                   {product.styleName && (
@@ -217,7 +220,7 @@ export default function CartPage() {
                 (方案 P0-3 / R12:两个调用点都必须处理,否则这里会变成
                 "提示了但不跳转"的死界面)。 */}
             {checkout.blocked && <BagCheckoutBlocked items={checkout.blocked} catalog={catalog} />}
-            <BagToteGiftNotice check={giftCheck} />
+            <BagGiftNotice checks={giftChecks} />
             {/* 直接建 Shopify cart 并整页跳转到其结算页;加载中禁用 + aria-busy 防连点。 */}
             <button
               type="button"
@@ -226,7 +229,7 @@ export default function CartPage() {
                 checkout.pending ||
                 missing.length > 0 ||
                 overPurchaseLimit ||
-                Boolean(giftCheck.message) ||
+                giftChecks.length > 0 ||
                 subtotal.mixed ||
                 items.some((x) => !x.product.available)
               }

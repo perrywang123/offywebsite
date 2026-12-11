@@ -16,9 +16,10 @@ import { setRuntime } from "../../kol/sync";
 import { cartCreate, type CartLineInput, type ShopifyCart } from "./client";
 import { observeCheckout } from "@/lib/checkout-diagnostics";
 import { shopifyCheckoutReturnUrl } from "@/lib/checkout-intent";
-import { TOTE_GIFT_CODE, TOTE_GIFT_MINIMUM } from "@/lib/tote-gift";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
+import { isOrderGiftCode, SWAN_QUEEN_GIFT_CODE, type OrderGiftCode } from "@/lib/order-gifts";
 import type { Product } from "@/lib/catalog/types";
-import { readToteGiftRule, toteGiftEligibility } from "../../shopify/tote-gift";
+import { readOrderGiftRules, orderGiftEligibility } from "../../shopify/order-gifts";
 
 /** CountryCode 是 GraphQL 枚举，必须作为字面量注入（用变量传不生效）。仅允许两位字母。 */
 function marketCountry(): string {
@@ -40,7 +41,7 @@ export interface ShopifyProviderDeps {
   createCart?: CreateCartFn;
   /** Injectable for tests; defaults to env-based detection. */
   configured?: () => boolean;
-  readToteGiftRule?: typeof readToteGiftRule;
+  readOrderGiftRules?: typeof readOrderGiftRules;
 }
 
 export class ShopifyPaymentProvider implements PaymentProvider {
@@ -61,12 +62,17 @@ export class ShopifyPaymentProvider implements PaymentProvider {
     const failures: CheckoutItemFailure[] = [];
     const resolved: unknown[] = [];
     const purchases: { product: Product; quantity: number }[] = [];
-    let selectedGift: { product: Product; variantId: string } | undefined;
+    const selectedGifts = new Map<
+      OrderGiftCode,
+      { product: Product; variantId: string; requestCode: string }
+    >();
     const totals = new Map<string, { quantity: number; codes: Set<string>; limit?: 1 }>();
     try {
       for (const item of input.items) {
         const product = await getLiveProductByCode(item.code, country ?? marketCountry());
-        const isToteGift = item.code === TOTE_GIFT_CODE;
+        const code = product?.code ?? item.code;
+        const giftCode = isOrderGiftCode(code) ? code : undefined;
+        const isToteGift = giftCode === TOTE_GIFT_CODE;
         const style = isToteGift
           ? product?.toteGift?.styles.find(({ id }) => id === item.variantId)
           : undefined;
@@ -107,13 +113,13 @@ export class ShopifyPaymentProvider implements PaymentProvider {
           failures.push({ code: item.code, reason: "unavailable_items" });
           continue;
         }
-        const productId = isToteGift ? TOTE_GIFT_CODE : (product.shopifyProductId ?? variantId);
+        const productId = giftCode ?? product.shopifyProductId ?? variantId;
         const total = totals.get(productId) ?? { quantity: 0, codes: new Set<string>() };
         total.quantity += item.quantity;
         total.codes.add(item.code);
-        total.limit ??= isToteGift ? 1 : product.maxQuantityPerOrder;
+        total.limit ??= giftCode ? 1 : product.maxQuantityPerOrder;
         totals.set(productId, total);
-        if (isToteGift) selectedGift = { product, variantId };
+        if (giftCode) selectedGifts.set(giftCode, { product, variantId, requestCode: item.code });
         else purchases.push({ product, quantity: item.quantity });
         lines.push({ merchandiseId: variantId, quantity: item.quantity });
       }
@@ -152,24 +158,27 @@ export class ShopifyPaymentProvider implements PaymentProvider {
     }
     if (lines.length === 0) return { ok: false, status: 400, error: "unknown_items", items: [] };
 
-    if (selectedGift) {
-      const { product, variantId } = selectedGift;
+    if (selectedGifts.size) {
       try {
-        const rule = await (this.deps.readToteGiftRule ?? readToteGiftRule)();
-        const eligibility = toteGiftEligibility(product, purchases, rule);
-        if (!eligibility) return { ok: false, status: 503, error: "gift_rules_unavailable" };
-        const error = !eligibility.availableVariantIds.includes(variantId)
-          ? "unavailable_items"
-          : eligibility.qualifyingQuantity < TOTE_GIFT_MINIMUM
-            ? "gift_not_qualified"
-            : null;
-        if (error)
-          return {
-            ok: false,
-            status: 400,
-            error,
-            items: [{ code: TOTE_GIFT_CODE, reason: error }],
-          };
+        const rules = await (this.deps.readOrderGiftRules ?? readOrderGiftRules)([
+          ...selectedGifts.keys(),
+        ]);
+        for (const { product, variantId, requestCode } of selectedGifts.values()) {
+          const eligibility = orderGiftEligibility(product, purchases, rules);
+          if (!eligibility) return { ok: false, status: 503, error: "gift_rules_unavailable" };
+          const error = !eligibility.availableVariantIds.includes(variantId)
+            ? "unavailable_items"
+            : eligibility.qualifyingQuantity < eligibility.minimum
+              ? "gift_not_qualified"
+              : null;
+          if (error)
+            return {
+              ok: false,
+              status: 400,
+              error,
+              items: [{ code: requestCode, reason: error, minimum: eligibility.minimum }],
+            };
+        }
       } catch {
         return { ok: false, status: 503, error: "gift_rules_unavailable" };
       }
@@ -214,8 +223,7 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         ));
     try {
       const cart = await createCart(lines);
-      if (selectedGift) {
-        const { product, variantId } = selectedGift;
+      if (selectedGifts.size) {
         if (!cart.lines || cart.lines.pageInfo?.hasNextPage !== false)
           throw new Error("gift_cart_lines_unavailable");
         const confirmed = lineQuantities(
@@ -226,10 +234,27 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         );
         const expected = lineQuantities(lines);
         const changedLine = [...expected].some(([id, quantity]) => confirmed.get(id) !== quantity);
-        const additionalTote = product.toteGift?.styles.some(
-          ({ id }) => id !== variantId && confirmed.has(id),
+        const tote = selectedGifts.get(TOTE_GIFT_CODE);
+        const additionalTote = tote?.product.toteGift?.styles.some(
+          ({ id }) => id !== tote.variantId && confirmed.has(id),
         );
         if (changedLine || additionalTote) throw new Error("gift_cart_lines_changed");
+        const swan = selectedGifts.get(SWAN_QUEEN_GIFT_CODE);
+        if (swan) {
+          const cost = cart.lines.nodes.find(({ merchandise }) => merchandise.id === swan.variantId)
+            ?.cost?.totalAmount;
+          if (
+            !cost ||
+            !/^0+(?:\.0+)?$/.test(cost.amount) ||
+            cost.currencyCode !== swan.product.currency
+          )
+            return {
+              ok: false,
+              status: 400,
+              error: "gift_not_free",
+              items: [{ code: swan.requestCode, reason: "gift_not_free" }],
+            };
+        }
       }
       if (intent) {
         try {

@@ -30,8 +30,9 @@ import { ProductBuyerPhotos } from "@/components/product/ProductBuyerPhotos";
 import { ProductDetailPhotos } from "@/components/product/ProductDetailPhotos";
 import { ProductGiftOffers } from "@/components/product/ProductGiftOffers";
 import { ProductLaunchCountdown } from "@/components/product/ProductLaunchCountdown";
-import { ToteGiftDetail } from "@/components/product/ToteGiftDetail";
+import { OrderGiftDetail } from "@/components/product/OrderGiftDetail";
 import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
+import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export const dynamic = "force-dynamic";
 
@@ -108,8 +109,9 @@ export default async function ProductDetailPage({
     const giftCopy =
       /^(?:🎁\s*)?(?:buy 3 offys, get 1 free tote bag|this listing is exclusively for customers purchasing 3 or more offys|one free tote bag per order|want to buy the tote bag on its own\?)/i;
     return (
-      <ToteGiftDetail
+      <OrderGiftDetail
         key={initialVariantId}
+        code={TOTE_GIFT_CODE}
         gift={product.toteGift}
         images={product.images}
         initialVariantId={initialVariantId}
@@ -117,6 +119,19 @@ export default async function ProductDetailPage({
       />
     );
   }
+  if (product.code === SWAN_QUEEN_GIFT_CODE && !product.isUpcoming)
+    return (
+      <OrderGiftDetail
+        code={SWAN_QUEEN_GIFT_CODE}
+        images={product.images}
+        description={
+          product.descriptionBlocks?.[locale === "zh" ? "zh" : "en"] ??
+          (product.description.en ? [{ text: product.description.en, bold: false }] : [])
+        }
+        rewardVariantId={product.shopifyVariantId}
+        available={product.isAvailable}
+      />
+    );
   const releaseAt = product.releaseAt ?? null;
   const serverNow = Date.now();
   const previewWithoutSeries = product.isUpcoming && product.series === "merch";

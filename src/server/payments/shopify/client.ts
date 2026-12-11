@@ -15,7 +15,11 @@ export interface ShopifyCart {
   id: string;
   checkoutUrl: string;
   lines?: {
-    nodes: { merchandise: { id: string }; quantity: number }[];
+    nodes: {
+      merchandise: { id: string };
+      quantity: number;
+      cost?: { totalAmount: { amount: string; currencyCode: string } };
+    }[];
     pageInfo: { hasNextPage: boolean };
   };
 }

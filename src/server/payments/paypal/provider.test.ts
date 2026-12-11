@@ -41,7 +41,7 @@ describe("PayPalPaymentProvider.createCheckout", () => {
 
     const provider = new PayPalPaymentProvider(db);
     const result = await provider.createCheckout({
-      items: [{ code: "swan-princess", quantity: 2 }],
+      items: [{ code: "offy_redrush", quantity: 2 }],
       locale: "en",
     });
 

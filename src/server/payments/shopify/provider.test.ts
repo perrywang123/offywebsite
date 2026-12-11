@@ -88,7 +88,7 @@ describe("illustrated tote gift checkout", () => {
     const provider = new ShopifyPaymentProvider({
       createCart,
       configured: () => true,
-      readToteGiftRule: async () => activeRule,
+      readOrderGiftRules: async () => (activeRule ? [activeRule] : []),
     });
     let result: Awaited<ReturnType<ShopifyPaymentProvider["createCheckout"]>> | undefined;
     await mockedProduct.withImplementation(
@@ -145,6 +145,104 @@ describe("illustrated tote gift checkout", () => {
       expect(result).toMatchObject({ ok: false, status: 502, error: "shopify_error" });
     },
   );
+});
+
+describe("SWAN QUEEN reward checkout", () => {
+  const swanCode = "swan-princess";
+  const swanVariant = "gid://shopify/ProductVariant/53547334598945";
+  const eligibleProductId = "gid://shopify/Product/701";
+  const paid = { code: "offy_redrush", quantity: 6 };
+  const reward = { code: swanCode, quantity: 1 };
+  const rule = {
+    id: "gid://shopify/DiscountAutomaticNode/1699172253985",
+    minimum: 6,
+    usesPerOrderLimit: 1,
+    qualifying: [eligibleProductId],
+    rewards: [swanVariant],
+  };
+
+  async function checkout(
+    items: { code: string; quantity: number; variantId?: string }[],
+    {
+      activeRule = rule,
+      rewardTotal = "0.00",
+    }: {
+      activeRule?: typeof rule | null;
+      rewardTotal?: string;
+    } = {},
+  ) {
+    const createCart = vi.fn(async (lines: { merchandiseId: string; quantity: number }[]) => ({
+      id: "gid://shopify/Cart/test",
+      checkoutUrl: "https://example.com/checkout",
+      lines: {
+        nodes: lines.map(({ merchandiseId, quantity }) => ({
+          merchandise: { id: merchandiseId },
+          quantity,
+          cost: {
+            totalAmount: {
+              amount: merchandiseId === swanVariant ? rewardTotal : "275.40",
+              currencyCode: "USD",
+            },
+          },
+        })),
+        pageInfo: { hasNextPage: false },
+      },
+    }));
+    const provider = new ShopifyPaymentProvider({
+      configured: () => true,
+      createCart,
+      readOrderGiftRules: async () => (activeRule ? [activeRule] : []),
+    });
+    let result: Awaited<ReturnType<ShopifyPaymentProvider["createCheckout"]>> | undefined;
+    await mockedProduct.withImplementation(
+      async (code) =>
+        code === swanCode || code === "old-swan-handle"
+          ? { ...soldOut(swanCode, swanVariant), isAvailable: true, priceCents: 9900 }
+          : {
+              ...soldOut(code, MOTARO_VARIANT),
+              isAvailable: true,
+              shopifyProductId: eligibleProductId,
+              priceCents: code === "free-add-on" ? 0 : 4590,
+            },
+      async () => {
+        result = await provider.createCheckout({ items, locale: "en", country: "US" });
+      },
+    );
+    return { result, createCart };
+  }
+
+  it.each([
+    [[{ code: "old-swan-handle", quantity: 1 }], "gift_not_qualified"],
+    [
+      [{ ...paid, quantity: 5 }, { code: "free-add-on", quantity: 1 }, reward],
+      "gift_not_qualified",
+    ],
+    [[paid, reward, reward], "purchase_limit_exceeded"],
+  ] as const)("blocks an ineligible bag before Shopify cart creation", async (items, reason) => {
+    const { result, createCart } = await checkout([...items]);
+    expect(result).toMatchObject({ ok: false, error: reason });
+    expect(createCart).not.toHaveBeenCalled();
+  });
+
+  it("uses the active Shopify minimum and fails closed when the rule is unavailable", async () => {
+    const higher = await checkout([paid, reward], { activeRule: { ...rule, minimum: 7 } });
+    expect(higher.result).toMatchObject({ ok: false, error: "gift_not_qualified" });
+    expect(higher.createCart).not.toHaveBeenCalled();
+    const inactive = await checkout([paid, reward], { activeRule: null });
+    expect(inactive.result).toMatchObject({ ok: false, error: "gift_rules_unavailable" });
+    expect(inactive.createCart).not.toHaveBeenCalled();
+  });
+
+  it("opens checkout for one verified SWAN QUEEN only when Shopify returns a free line", async () => {
+    const free = await checkout([paid, reward]);
+    expect(free.result).toMatchObject({ ok: true });
+    expect(free.createCart).toHaveBeenCalledWith([
+      { merchandiseId: MOTARO_VARIANT, quantity: 6 },
+      { merchandiseId: swanVariant, quantity: 1 },
+    ]);
+    const charged = await checkout([paid, reward], { rewardTotal: "99.00" });
+    expect(charged.result).toMatchObject({ ok: false, error: "gift_not_free" });
+  });
 });
 
 describe("cartMutation (checkout market)", () => {

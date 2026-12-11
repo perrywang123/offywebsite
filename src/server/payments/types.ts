@@ -57,7 +57,9 @@ export interface CheckoutItemFailure {
     | "unavailable_items"
     | "purchase_limit_exceeded"
     | "gift_not_qualified"
-    | "gift_style_required";
+    | "gift_style_required"
+    | "gift_not_free";
+  minimum?: number;
 }
 
 export type CreateCheckoutResult =

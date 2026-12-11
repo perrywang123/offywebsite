@@ -7,7 +7,7 @@ import { checkoutSessions } from "../db/schema";
 import { getDb, type Db } from "../db/client";
 import { getStripe } from "../stripe/client";
 import { publicPath } from "@/i18n/routing";
-import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
+import { isOrderGiftCode } from "@/lib/order-gifts";
 
 /** 拿不到访客国家时(未配置 geo 头/直接调用)回落的市场。 */
 const DEFAULT_MARKET_COUNTRY = env.SHOPIFY_MARKET_COUNTRY;
@@ -30,13 +30,18 @@ export async function createCheckoutSession(
   /** 访客所在国家(ISO-3166 alpha-2),决定价格用哪个市场的币种。 */
   country?: string,
 ): Promise<CreateCheckoutResult> {
-  if (items.some((item) => item.code === TOTE_GIFT_CODE || item.variantId !== undefined))
+  if (items.some((item) => isOrderGiftCode(item.code) || item.variantId !== undefined))
     return { ok: false, status: 400, error: "invalid_items" };
   const validItems: { product: Product; quantity: number }[] = [];
   try {
     for (const item of items) {
       const product = await getLiveProductByCode(item.code, country ?? DEFAULT_MARKET_COUNTRY);
-      if (!product || !product.isAvailable || product.isQuoteOnly) {
+      if (
+        !product ||
+        isOrderGiftCode(product.code) ||
+        !product.isAvailable ||
+        product.isQuoteOnly
+      ) {
         return { ok: false, status: 400, error: "invalid_items" };
       }
       validItems.push({ product, quantity: item.quantity });

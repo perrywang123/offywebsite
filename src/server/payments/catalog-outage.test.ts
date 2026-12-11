@@ -9,7 +9,7 @@ import { createCheckoutSession } from "../checkout/create-checkout-session";
 it("all payment paths fail closed before creating a cart/order/session", async () => {
   const createCart = vi.fn();
   const input = {
-    items: [{ code: "swan-princess", quantity: 1 }],
+    items: [{ code: "offy_redrush", quantity: 1 }],
     locale: "en" as const,
     country: "US",
   };

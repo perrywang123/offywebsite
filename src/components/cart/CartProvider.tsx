@@ -18,6 +18,7 @@ import {
   type CartState,
 } from "@/lib/cart";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE } from "@/lib/tote-gift";
+import { isOrderGiftCode, orderGiftNames, SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 import { registerMetaProducts, observeMeta, metaCartData } from "@/components/marketing/runtime";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
 import { MARKET_REVIEW_BAG } from "@/lib/market";
@@ -44,6 +45,7 @@ interface CartContextValue {
   mounted: boolean;
   add: (code: string, qty?: number, maxQuantityPerOrder?: 1) => boolean;
   addToteGift: (variantId: string) => void;
+  addSwanGift: () => void;
   remove: (code: string) => void;
   setQty: (code: string, qty: number) => void;
   open: () => void;
@@ -69,13 +71,16 @@ function entry(value: unknown): CartCatalogEntry {
   const p = itemSchema.parse(value);
   return {
     code: p.code,
-    name: p.name,
+    name:
+      p.code === SWAN_QUEEN_GIFT_CODE
+        ? { en: orderGiftNames[p.code], zh: orderGiftNames[p.code] }
+        : p.name,
     images: p.images,
     priceCents: p.price.amountCents,
     currency: p.price.currency.toUpperCase(),
     available: p.available,
     ...(p.available && p.isRestocking ? { isRestocking: true } : {}),
-    maxQuantityPerOrder: p.maxQuantityPerOrder,
+    maxQuantityPerOrder: isOrderGiftCode(p.code) ? 1 : p.maxQuantityPerOrder,
     ...(p.styleName ? { styleName: p.styleName } : {}),
   };
 }
@@ -268,7 +273,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       mounted,
       refresh,
       add: (code, qty = 1, maxQuantityPerOrder) => {
-        if (code === TOTE_GIFT_CODE) return false;
+        if (isOrderGiftCode(code)) return false;
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
         const limit = catalog[code]?.maxQuantityPerOrder ?? maxQuantityPerOrder;
         if (limit !== undefined && before + qty > limit) return false;
@@ -288,10 +293,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateLines(selectToteGift(linesRef.current, variantId));
         open();
       },
+      addSwanGift: () => {
+        if (!hydrated.current) return;
+        const current = linesRef.current;
+        updateLines(
+          current.some(({ code }) => code === SWAN_QUEEN_GIFT_CODE)
+            ? setQuantity(current, SWAN_QUEEN_GIFT_CODE, 1)
+            : addLine(current, SWAN_QUEEN_GIFT_CODE),
+        );
+        open();
+      },
       remove: (code) => updateLines(removeLine(linesRef.current, code)),
       setQty: (code, qty) => {
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
-        const limit = code === TOTE_GIFT_CODE ? 1 : catalog[code]?.maxQuantityPerOrder;
+        const limit = isOrderGiftCode(code) ? 1 : catalog[code]?.maxQuantityPerOrder;
         if (limit !== undefined && qty > limit && qty > before) return;
         const next = setQuantity(linesRef.current, code, qty);
         updateLines(next);

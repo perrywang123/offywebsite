@@ -15,7 +15,8 @@ import { BagCheckoutBlocked } from "./BagCheckoutBlocked";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import type { CartLine } from "@/lib/cart";
 import { TOTE_GIFT_CODE, toteGiftPath } from "@/lib/tote-gift";
-import { BagToteGiftNotice, useBagToteGiftCheck } from "./BagToteGiftNotice";
+import { BagGiftNotice, useBagGiftChecks } from "./BagGiftNotice";
+import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export function CartDrawer() {
   const {
@@ -38,7 +39,7 @@ export function CartDrawer() {
   // Checkout验证失败留在原地，购物袋内容保留。
 
   const checkout = useCheckoutRedirect(refresh);
-  const giftCheck = useBagToteGiftCheck(lines, isOpen && catalogStatus === "ready");
+  const giftChecks = useBagGiftChecks(lines, isOpen && catalogStatus === "ready");
   const removeLine = (code: string) => {
     checkout.clearBlocked();
     remove(code);
@@ -93,7 +94,7 @@ export function CartDrawer() {
   // 小计交给 cartTotal:它绝不会把不同币种的金额相加,而是置位 mixed 让我们提示。
   const subtotal = cartTotal(
     items.map((x) => ({
-      priceCents: x.product.priceCents,
+      priceCents: x.line.code === SWAN_QUEEN_GIFT_CODE ? 0 : x.product.priceCents,
       currency: x.product.currency,
       quantity: x.line.quantity,
     })),
@@ -195,7 +196,9 @@ export function CartDrawer() {
                     <p className="text-ink-muted text-sm tabular-nums">
                       {product.styleName
                         ? `Gift · ${product.styleName}`
-                        : formatPrice(product.priceCents, product.currency, locale)}
+                        : line.code === SWAN_QUEEN_GIFT_CODE
+                          ? "Gift"
+                          : formatPrice(product.priceCents, product.currency, locale)}
                     </p>
                     {product.isRestocking && <RestockingNotice className="mt-1 mb-2" />}
                     {product.styleName && (
@@ -315,7 +318,7 @@ export function CartDrawer() {
               {checkout.blocked && (
                 <BagCheckoutBlocked items={checkout.blocked} catalog={catalog} />
               )}
-              <BagToteGiftNotice check={giftCheck} />
+              <BagGiftNotice checks={giftChecks} />
               {/* 这是一次"动作"(建 Shopify cart 后整页跳走),不是站内导航,
                   所以用 button;键盘可达性由原生 button 保证(Tab / Enter / Space)。
                   加载中 disabled + aria-busy:既挡住连点,也让读屏知道正在处理。 */}
@@ -326,7 +329,7 @@ export function CartDrawer() {
                   checkout.pending ||
                   missing.length > 0 ||
                   overPurchaseLimit ||
-                  Boolean(giftCheck.message) ||
+                  giftChecks.length > 0 ||
                   subtotal.mixed ||
                   items.some((x) => !x.product.available)
                 }
