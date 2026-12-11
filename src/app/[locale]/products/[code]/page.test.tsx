@@ -257,6 +257,37 @@ describe("PDP · 同系列小图条已移除(诉求 4)", () => {
     expect(screen.queryByText("Securely attached")).toBeNull();
   });
 
+  it.each([
+    ["*The outfit and glasses are securely attached to OFFY.", true],
+    ["*Outfit and glasses are securely attached to OFFY and are not removable.", true],
+    ["*Outfit is securely attached to OFFY and is not removable", false],
+  ])("shows Shopify attachment facts in the styling area for %s", async (note, hasGlasses) => {
+    const shoeNote = "The outfit is fixed in place, while the shoes are removable.";
+    pdpState.product = {
+      ...CURRENT,
+      descriptionBlocks: {
+        en: [
+          { text: "Effortless off-duty ease in pure essentials.", bold: true },
+          { text: note, bold: false },
+          { text: shoeNote, bold: false },
+        ],
+        zh: [],
+      },
+    };
+    await renderPdp();
+    const outfit = screen.getByText("Outfit", { selector: "dt" });
+    expect(outfit.nextElementSibling).toHaveTextContent("Securely attached");
+    const glasses = screen.queryByText("Glasses", { selector: "dt" });
+    if (hasGlasses) {
+      expect(glasses?.nextElementSibling).toHaveTextContent("Securely attached");
+      expect(glasses?.closest("dl")).toBe(outfit.closest("dl"));
+    } else {
+      expect(glasses).toBeNull();
+    }
+    expect(screen.queryByText(note)).toBeNull();
+    expect(screen.getByText(shoeNote)).toBeVisible();
+  });
+
   it("图区里不再有 `.hscroll` 横滑条(那排带商品名的同系列小图)", async () => {
     const { container } = await renderPdp();
     expect(container.querySelectorAll("a.hscroll")).toHaveLength(0);

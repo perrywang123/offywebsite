@@ -14,6 +14,7 @@ import {
 } from "@/server/catalog/live";
 import { getProductHandleAlias, merchSeriesName } from "@/lib/catalog";
 import { presentScheduledProductCopy } from "@/lib/catalog/launch-copy";
+import { extractProductStyling } from "@/lib/catalog/product-styling";
 import { env } from "@/lib/env";
 import { pickCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/pricing";
@@ -147,10 +148,7 @@ export default async function ProductDetailPage({
     : description
       ? [{ text: description, bold: false }]
       : [];
-  const stylingNote =
-    /^\*?\s*Outfit is securely attached to OFFY\. Glasses come unattached for DIY styling\.$/i;
-  const hasStylingFacts = blocks.some(({ text }) => stylingNote.test(text.trim()));
-  const descriptionParagraphs = blocks.filter(({ text }) => !stylingNote.test(text.trim()));
+  const { outfit, glasses, description: descriptionParagraphs } = extractProductStyling(blocks);
   const siblings = relatedProducts.filter((p) => p.code !== product.code);
 
   // 结构化数据(第 2 批 SEO):Product+Offer 用本页渲染的同一份 product
@@ -282,16 +280,18 @@ export default async function ProductDetailPage({
               </Suspense>
             )}
 
-            {hasStylingFacts && (
+            {outfit && (
               <dl className="border-cream-line grid grid-cols-2 gap-3 border-t pt-4 text-sm">
-                <div>
+                <div className="only:col-span-2">
                   <dt className="font-medium">{t("styling.outfit")}</dt>
                   <dd className="text-ink-muted mt-1">{t("styling.attached")}</dd>
                 </div>
-                <div className="border-cream-line border-l pl-3">
-                  <dt className="font-medium">{t("styling.glasses")}</dt>
-                  <dd className="text-ink-muted mt-1">{t("styling.unattached")}</dd>
-                </div>
+                {glasses && (
+                  <div className="border-cream-line border-l pl-3">
+                    <dt className="font-medium">{t("styling.glasses")}</dt>
+                    <dd className="text-ink-muted mt-1">{t(`styling.${glasses}`)}</dd>
+                  </div>
+                )}
               </dl>
             )}
             {visibleCopy.description.length > 0 && (
