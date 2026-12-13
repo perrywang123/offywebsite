@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
   add: vi.fn(),
   savedQuantity: 0,
 }));
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("next-intl", () => ({
+  useLocale: () => "en",
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock("@/components/cart/CartProvider", () => ({
   useCart: () => ({
     add: state.add,
@@ -45,13 +48,19 @@ it("keeps Add to Bag as its existing one-unit action", () => {
   expect(state.startCheckout).not.toHaveBeenCalled();
 });
 it("keeps both purchase actions available with a restocking notice", () => {
-  render(<PurchaseActions {...props} isRestocking />);
+  render(<PurchaseActions {...props} purchaseStatus={{ kind: "restocking" }} />);
   expect(screen.getByText("restocking.label")).toBeVisible();
   expect(screen.getByText("restocking.shippingHint")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "addToBag" }));
   fireEvent.click(screen.getByRole("button", { name: "buyNow" }));
   expect(state.add).toHaveBeenCalledWith("current", 1);
   expect(state.startCheckout).toHaveBeenCalledWith([{ code: "current", quantity: 1 }]);
+});
+it("replaces both purchase actions with a notice for an on-hold product", () => {
+  render(<PurchaseActions {...props} purchaseStatus={{ kind: "on-hold" }} />);
+  expect(screen.getByText("onHold.label")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "addToBag" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "buyNow" })).not.toBeInTheDocument();
 });
 it("prevents a second limited unit in the bag while Buy Now still submits only one unit", () => {
   state.savedQuantity = 1;
@@ -86,12 +95,14 @@ it.each(["blocked", "destinationChanged"])("gives a refresh action on %s", (key)
   expect(screen.getByRole("button", { name: "refreshProduct" })).toBeEnabled();
 });
 it("disables both actions when sold out and omits actions for upcoming", () => {
-  const { rerender } = render(<PurchaseActions {...props} isRestocking isAvailable={false} />);
+  const { rerender } = render(
+    <PurchaseActions {...props} purchaseStatus={{ kind: "restocking" }} isAvailable={false} />,
+  );
   expect(screen.getAllByRole("button")).toHaveLength(2);
   expect(screen.getByRole("button", { name: "outOfStock" })).toBeDisabled();
   expect(screen.getAllByRole("button").every((b) => b.hasAttribute("disabled"))).toBe(true);
   expect(screen.queryByText("restocking.label")).not.toBeInTheDocument();
-  rerender(<PurchaseActions {...props} isRestocking isUpcoming />);
+  rerender(<PurchaseActions {...props} purchaseStatus={{ kind: "restocking" }} isUpcoming />);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.queryByText("restocking.label")).not.toBeInTheDocument();
 });

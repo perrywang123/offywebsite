@@ -358,18 +358,28 @@ The `offy-illustrated-tote-bag` product route SHALL present the responsive illus
 
 ### Requirement: Shopify restocking shipping notice
 
-A product published to the Shopify Storefront and currently purchasable in the visitor's market SHALL show a restocking shipping notice when its `custom.product_status` single-line text value is `restocking` after trimming and case normalization. In English the copy SHALL read **Restocking** and **May take longer to ship**. The site SHALL show the notice above the purchase actions on desktop and in the existing sticky purchase bar on mobile, and below the affected item's price in the verified shopping bag drawer and page. The notice SHALL leave price, quantity and checkout eligibility to their existing rules. The storefront SHALL render the general notice regardless of any `custom.expected_ship_date` value.
+Published products SHALL derive their temporary purchase status from the `custom.product_status` single-line text metafield. The storefront SHALL ignore letter case and surrounding whitespace and recognize both `restocking` and `redstocking`. The English storefront SHALL label a purchasable restocking product **Pre-order** on the surfaces specified below and show its expected shipping date from a valid Shopify `custom.expected_ship_date` date metafield. The date SHALL retain its calendar day in every time zone. Detail and bag views SHALL use **May take longer to ship** when no valid date is available. Product cards SHALL retain their links. The status SHALL leave price, quantity and eligibility subject to existing purchase rules.
 
 #### Scenario: A product is purchasable during restocking
 
-- **WHEN** Shopify returns a published product with the restocking flag and the product is available for purchase in the visitor's market
-- **THEN** the detail page and affected bag line show the compact notice
-- **AND** Add to Bag, Buy Now and bag checkout use the existing purchase flow for the product
+- **WHEN** Shopify returns a published, purchasable product with the restocking flag and an expected shipping date
+- **THEN** homepage product cards, product and series lists, detail purchase areas, related products and the verified bag display the Pre-order badge and date
+- **AND** Add to Bag, Buy Now and checkout follow the existing purchase rules
+
+#### Scenario: A restocking product appears in the homepage roster
+
+- **WHEN** a restocking product appears in the homepage's circular All Products roster
+- **THEN** its thumbnail and name link to its product detail, with both the Pre-order badge and shipping estimate omitted
+
+#### Scenario: A product is restocking without a valid shipping date
+
+- **WHEN** a purchasable restocking product has an empty, malformed or unsupported expected date
+- **THEN** the product remains purchasable and its detail and bag views show the Pre-order badge and general shipping notice
 
 #### Scenario: A product has no applicable notice
 
-- **WHEN** the metafield is absent, unsupported or no longer restocking, or the product is a preview or unavailable to purchase in the visitor's market
-- **THEN** the item uses its existing availability presentation without a restocking notice
+- **WHEN** the status is absent, unrecognized or has an unsupported type, or a restocking product is in preview or unavailable to purchase in the visitor's market
+- **THEN** the storefront follows existing availability and preview rules without a restocking estimate
 
 #### Scenario: A restocking product is in draft
 
@@ -422,3 +432,35 @@ The product detail page SHALL present confirmed Outfit and Glasses attachment fa
 
 - **WHEN** a paragraph also describes an accessory outside the Outfit and Glasses facts
 - **THEN** the page retains that paragraph intact
+
+### Requirement: Shopify temporary purchase hold
+
+A product published to the Shopify Storefront whose `custom.product_status` is `on hold` after normalization SHALL remain browsable. The English storefront SHALL display **Sold out** in product displays and at purchase entry points outside the homepage's circular All Products roster. The hold SHALL take precedence over preview and inventory state. The storefront SHALL neither offer Add to Bag or Buy Now for the held product nor offer a gift claim if it is a reward. The Shopify checkout provider SHALL re-read the state and refuse the held line before cart creation. This includes the normal bag path, direct purchase, and the legacy checkout entry. Held products SHALL be excluded from paid units that qualify the bag for a gift.
+
+#### Scenario: A Shopify product still has inventory but is on hold
+
+- **WHEN** Shopify reports the product as available for sale and its status is on hold
+- **THEN** its link and description remain available and the purchase area displays **Sold out** with **No restock planned at this time.**
+- **AND** the storefront does not accept purchases or gift claims for that product
+
+#### Scenario: A held product appears in the homepage roster
+
+- **WHEN** the circular All Products roster lists a held product
+- **THEN** the thumbnail and name link to the product detail without a Sold out badge
+
+#### Scenario: A product in the shopper's bag is put on hold
+
+- **WHEN** verification of an existing bag finds an on-hold product
+- **THEN** the affected line remains visible and removable with a Sold out label
+- **AND** the bag prevents an increase in quantity or checkout with the item and asks the shopper to remove the sold-out items to continue
+
+#### Scenario: A checkout request arrives with stale product facts
+
+- **WHEN** the server reads an on-hold status for a submitted item
+- **THEN** it returns a failure that identifies the affected item before creating a cart or redirecting
+- **AND** the storefront describes the affected item as sold out
+
+#### Scenario: A hold is removed
+
+- **WHEN** a fresh read no longer finds a hold
+- **THEN** the storefront follows the product's current Shopify stock, launch schedule and other purchase rules

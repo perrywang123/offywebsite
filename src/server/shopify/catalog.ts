@@ -1,8 +1,13 @@
 import { z } from "zod";
 import type { SearchSeo } from "../../lib/catalog/types";
+import type { ProductPurchaseStatus } from "../../lib/catalog/purchase-status";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
-import { readRestocking, restockingField, restockingShape } from "./product-restocking";
+import {
+  readPurchaseStatus,
+  purchaseStatusFields,
+  purchaseStatusShape,
+} from "./product-purchase-status";
 import {
   CatalogUnavailableError,
   ShopifyCollectionNotFoundError,
@@ -21,7 +26,7 @@ export interface ShopifyListItem {
   currency: string;
   image: string | null;
   available: boolean;
-  isRestocking?: true;
+  purchaseStatus?: ProductPurchaseStatus;
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
 }
@@ -39,7 +44,7 @@ export interface ShopifyCollectionProductItem extends ShopifyListItem {
 }
 const nodeSchema = z.object({
   ...releaseShape,
-  ...restockingShape,
+  ...purchaseStatusShape,
   tags: z.array(z.string()),
   handle: z.string().min(1),
   title: z.string().min(1),
@@ -61,15 +66,16 @@ const nodeSchema = z.object({
 const extendedSchema = nodeSchema.extend({
   createdAt: z.string().datetime().nullable().optional(),
 });
-const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${restockingField}`;
+const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${purchaseStatusFields}`;
 const extra = `createdAt`;
 const pagination = `pageInfo { hasNextPage endCursor }`;
 function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
   const releaseAt = readReleaseDate(n);
   const maxQuantityPerOrder = readPurchaseLimit(n.tags);
+  const purchaseStatus = readPurchaseStatus(n);
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
-    ...(readRestocking(n) ? { isRestocking: true } : {}),
+    ...(purchaseStatus ? { purchaseStatus } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     handle: n.handle,
     title: n.title,

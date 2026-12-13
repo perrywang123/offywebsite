@@ -232,6 +232,21 @@ describe("homepage NEWS editorial photographs", () => {
       within(section).getByRole("img", { name: "Weekend in Motion" }).closest("a"),
     ).toHaveAttribute("href", "/products/ace");
   });
+  it("labels held and restocking editorial cards and keeps their product links", async () => {
+    setNewsProducts(true);
+    homeState.newsProducts[1].isAvailable = false;
+    homeState.newsProducts[1].purchaseStatus = { kind: "on-hold" };
+    homeState.newsProducts[2].purchaseStatus = {
+      kind: "restocking",
+      expectedShipDate: "2026-12-30",
+    };
+    await renderHome();
+    const section = screen.getByRole("heading", { name: en.home.newsTitle }).closest("section")!;
+    const held = section.querySelector<HTMLAnchorElement>('a[href="/products/bunny-hug"]')!;
+    const restocking = section.querySelector<HTMLAnchorElement>('a[href="/products/ace"]')!;
+    expect(within(held).getByText("onHold.label")).toBeVisible();
+    expect(within(restocking).getByText("restocking.label")).toBeVisible();
+  });
   it("uses the verified Swan Queen name as alternative text without the old visible headline", async () => {
     setNewsProducts(true);
     const name = "BUY 6 OFFY, GET A FREE LIMITED-EDITION SWAN QUEEN";
@@ -364,6 +379,30 @@ describe("首页 · 名册不含 merch", () => {
     expect(screen.getByRole("heading", { name: en.home.featuredTitle, level: 3 })).toBeVisible();
     expect(screen.getByRole("heading", { name: en.home.categoryTitle, level: 2 })).toBeVisible();
     expect(screen.queryByRole("navigation", { name: en.home.editSeries })).toBeNull();
+  });
+
+  it("shows only thumbnails and names for restocking and held products in the roster", async () => {
+    homeState.newsProducts = [
+      {
+        ...liveProduct(item("nova", "NOVA"), "princess-lady", 0),
+        purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
+      },
+      {
+        ...liveProduct(item("fable", "SUNNY SIDE UP"), "princess-lady", 1),
+        isAvailable: false,
+        purchaseStatus: { kind: "on-hold" },
+      },
+    ];
+    await renderHome();
+    const roster = within(screen.getByRole("region", { name: en.home.rosterTitle }));
+    const nova = roster.getByRole("link", { name: /NOVA/ });
+    expect(nova).toHaveAttribute("href", "/products/nova");
+    expect(within(nova).getByRole("img", { name: "NOVA" })).toBeVisible();
+    expect(nova).toHaveTextContent(/^NOVA$/);
+    const held = roster.getByRole("link", { name: /SUNNY SIDE UP/ });
+    expect(held).toHaveAttribute("href", "/products/fable");
+    expect(within(held).getByRole("img", { name: "SUNNY SIDE UP" })).toBeVisible();
+    expect(held).toHaveTextContent(/^SUNNY SIDE UP$/);
   });
 
   it("区域限定区块也不展示周边(即使某款周边只在单一市场上架)", async () => {

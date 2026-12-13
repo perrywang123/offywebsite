@@ -15,6 +15,7 @@ export function BagCheckoutBlocked({
   const locale = useLocale();
   const t = useTranslations("common.cart");
   const limited = items.filter((item) => item.reason === "purchase_limit_exceeded");
+  const held = items.filter((item) => item.reason === "product_on_hold");
   const unavailable = items.filter(
     (item) =>
       !item.reason || item.reason === "unknown_items" || item.reason === "unavailable_items",
@@ -25,6 +26,7 @@ export function BagCheckoutBlocked({
   return (
     <div role="alert" className="text-error mb-3 space-y-1 text-xs">
       {limited.length > 0 && <p>{t("checkoutPurchaseLimit", { items: names(limited) })}</p>}
+      {held.length > 0 && <p>{t("checkoutOnHold", { items: names(held) })}</p>}
       {unavailable.length > 0 && <p>{t("checkoutBlocked", { items: names(unavailable) })}</p>}
       {items
         .filter(({ reason }) => reason === "gift_not_qualified")

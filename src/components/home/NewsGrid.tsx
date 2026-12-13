@@ -4,14 +4,22 @@ import { Link } from "@/i18n/navigation";
 import { newsFeature, type NewsItem } from "@/lib/content";
 import { Reveal } from "@/components/Reveal";
 import { ProductLaunchCountdown } from "@/components/product/ProductLaunchCountdown";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
+import type { ProductPurchaseStatus } from "@/lib/catalog/purchase-status";
 
 type NewsLaunch = { releaseAt: string | null; serverNow: number };
+type NewsCardState = { launch?: NewsLaunch; purchaseStatus?: ProductPurchaseStatus };
 
-function NewsLaunchCaption({ id, launch }: { id: string; launch: NewsLaunch }) {
+function NewsStatusCaption({ id, launch, purchaseStatus }: NewsCardState & { id: string }) {
+  if (!launch && !purchaseStatus) return null;
   return (
-    <span id={id} className="border-cream-line bg-paper block shrink-0 border-b px-3 py-2">
-      <ProductLaunchCountdown {...launch} variant="badge" />
-    </span>
+    <div id={id} className="border-cream-line bg-paper shrink-0 border-b px-3 py-2">
+      {purchaseStatus ? (
+        <ProductStatusNotice status={purchaseStatus} compact />
+      ) : (
+        launch && <ProductLaunchCountdown {...launch} variant="badge" />
+      )}
+    </div>
   );
 }
 
@@ -55,8 +63,8 @@ export function NewsGrid({
   texts,
   locale,
 }: {
-  feature: { image: string; href: string; launch?: NewsLaunch };
-  items: (Omit<NewsItem, "productCode"> & { href: string; launch?: NewsLaunch })[];
+  feature: { image: string; href: string } & NewsCardState;
+  items: (Omit<NewsItem, "productCode"> & { href: string } & NewsCardState)[];
   texts: NewsGridTexts;
   locale: string;
 }) {
@@ -71,11 +79,15 @@ export function NewsGrid({
           <Link
             href={feature.href}
             aria-label={`${texts.featureAlt} — ${texts.cta}`}
-            aria-describedby={feature.launch ? featureBadgeId : undefined}
+            aria-describedby={feature.launch || feature.purchaseStatus ? featureBadgeId : undefined}
             className="group focus-ring rounded-card bg-cream-deep flex aspect-[3/4] flex-col overflow-hidden lg:aspect-auto lg:h-full lg:min-h-[32rem]"
             style={{ containerType: "inline-size" }}
           >
-            {feature.launch && <NewsLaunchCaption id={featureBadgeId} launch={feature.launch} />}
+            <NewsStatusCaption
+              id={featureBadgeId}
+              launch={feature.launch}
+              purchaseStatus={feature.purchaseStatus}
+            />
             <div className="relative min-h-0 flex-1 overflow-hidden">
               <Image
                 src={feature.image}
@@ -120,16 +132,21 @@ export function NewsGrid({
           {items.map((item, i) => {
             const title = locale === "zh" ? item.title.zh : item.title.en;
             const itemBadgeId = `${badgeId}-${i}`;
+            const hasStatus = Boolean(item.launch || item.purchaseStatus);
             return (
               <Reveal key={item.id} delay={Math.min(i, 3) * 70}>
                 <Link
                   href={item.href}
-                  aria-label={item.launch ? `${title} — ${texts.cta}` : undefined}
-                  aria-describedby={item.launch ? itemBadgeId : undefined}
+                  aria-label={hasStatus ? `${title} — ${texts.cta}` : undefined}
+                  aria-describedby={hasStatus ? itemBadgeId : undefined}
                   className="group focus-ring rounded-card bg-cream-deep flex aspect-[3/4] flex-col overflow-hidden"
                   style={{ containerType: "size" }}
                 >
-                  {item.launch && <NewsLaunchCaption id={itemBadgeId} launch={item.launch} />}
+                  <NewsStatusCaption
+                    id={itemBadgeId}
+                    launch={item.launch}
+                    purchaseStatus={item.purchaseStatus}
+                  />
                   <div className="relative min-h-0 flex-1 overflow-hidden">
                     <Image
                       src={item.image}

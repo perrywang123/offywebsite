@@ -33,6 +33,7 @@ const reasonLabels: Record<string, string> = {
   shopify_unavailable: "Shopify 尚未配置",
   unknown_items: "部分商品无法找到",
   unavailable_items: "部分商品当前无法购买",
+  product_on_hold: "商品暂停销售",
   client_verification_failed: "浏览器商品验证失败",
   client_timeout: "浏览器请求超时",
   client_error: "浏览器报告异常",

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { CountryTrigger } from "@/components/market/CountrySelector";
 import { UnavailableBagLine } from "@/components/cart/UnavailableBagLine";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
-import { RestockingNotice } from "@/components/product/RestockingNotice";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { cartTotal, formatPrice } from "@/lib/pricing";
@@ -52,6 +52,10 @@ export default function CartPage() {
   const overPurchaseLimit = items.some(
     ({ line, product }) =>
       product.maxQuantityPerOrder !== undefined && line.quantity > product.maxQuantityPerOrder,
+  );
+  const hasOnHoldItems = items.some(({ product }) => product.purchaseStatus?.kind === "on-hold");
+  const hasSoldOutItems = items.some(
+    ({ product }) => !product.available && product.purchaseStatus?.kind !== "on-hold",
   );
   if (catalogStatus === "unavailable")
     return (
@@ -119,8 +123,14 @@ export default function CartPage() {
                         ? "Gift"
                         : formatPrice(product.priceCents, product.currency, locale)}
                   </p>
-                  {product.isRestocking && <RestockingNotice className="mt-1 mb-2" />}
-                  {product.styleName && (
+                  {product.purchaseStatus && (
+                    <ProductStatusNotice
+                      status={product.purchaseStatus}
+                      compact={product.purchaseStatus.kind === "on-hold"}
+                      className="mt-1 mb-2"
+                    />
+                  )}
+                  {product.styleName && product.purchaseStatus?.kind !== "on-hold" && (
                     <Link
                       href={toteGiftPath(line.variantId)}
                       className="link-line tap-target--quiet self-start text-xs"
@@ -160,8 +170,9 @@ export default function CartPage() {
                         type="button"
                         onClick={() => changeQuantity(line.code, line.quantity + 1)}
                         disabled={
-                          product.maxQuantityPerOrder !== undefined &&
-                          line.quantity >= product.maxQuantityPerOrder
+                          product.purchaseStatus?.kind === "on-hold" ||
+                          (product.maxQuantityPerOrder !== undefined &&
+                            line.quantity >= product.maxQuantityPerOrder)
                         }
                         className="text-ink-soft h-11 w-11 disabled:opacity-40 lg:h-9 lg:w-9"
                       >
@@ -186,13 +197,18 @@ export default function CartPage() {
             <div className="mb-4 flex justify-between font-medium">
               <span>{t("subtotal")}</span>
               <span className="tabular-nums">
-                {subtotal.mixed || missing.length > 0
+                {subtotal.mixed || missing.length > 0 || hasOnHoldItems
                   ? "—"
                   : formatPrice(subtotal.cents, subtotal.currency, locale)}
               </span>
             </div>
             {subtotal.mixed && <p className="text-ink-muted mb-4 text-xs">{t("mixedCurrency")}</p>}
-            {items.some((x) => !x.product.available) && (
+            {hasOnHoldItems && (
+              <p role="status" className="text-ink-soft mb-3 text-sm">
+                {t("removeOnHold")}
+              </p>
+            )}
+            {hasSoldOutItems && (
               <p role="status" className="text-ink-soft mb-3 text-sm">
                 Some items are sold out. Remove them to continue.
               </p>
@@ -231,7 +247,8 @@ export default function CartPage() {
                 overPurchaseLimit ||
                 giftChecks.length > 0 ||
                 subtotal.mixed ||
-                items.some((x) => !x.product.available)
+                hasOnHoldItems ||
+                hasSoldOutItems
               }
               aria-busy={checkout.pending}
               className="bg-accent text-paper hover:bg-accent-deep flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-colors disabled:opacity-70"

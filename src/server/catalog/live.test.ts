@@ -97,7 +97,7 @@ it("applies the restocking notice only while the product is purchasable", async 
   const facts = {
     title: "Test product",
     available: true,
-    isRestocking: true,
+    purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
     priceCents: 4390,
     currency: "USD",
     images: [],
@@ -108,18 +108,39 @@ it("applies the restocking notice only while the product is purchasable", async 
   expect(await getLiveProductByCode("test-product", "US")).toMatchObject({
     isAvailable: true,
     isUpcoming: false,
-    isRestocking: true,
+    purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
   });
 
   mockedProductData.mockResolvedValue({ ...facts, available: false });
   const soldOut = await getLiveProductByCode("test-product", "US");
   expect(soldOut).toMatchObject({ isAvailable: false, isUpcoming: false });
-  expect(soldOut?.isRestocking).toBeUndefined();
+  expect(soldOut?.purchaseStatus).toBeUndefined();
 
   mockedProductData.mockResolvedValue({ ...facts, releaseAt: null });
   const upcoming = await getLiveProductByCode("test-product", "US");
   expect(upcoming).toMatchObject({ isAvailable: false, isUpcoming: true });
-  expect(upcoming?.isRestocking).toBeUndefined();
+  expect(upcoming?.purchaseStatus).toBeUndefined();
+});
+
+it("treats an on-hold product as unpurchasable even when stocked and flagged as a preview", async () => {
+  const facts = {
+    title: "Sunny Side Up",
+    available: true,
+    priceCents: 4390,
+    currency: "USD",
+    images: [],
+    collectionHandles: ["frontpage"],
+    variantId: "gid://shopify/ProductVariant/123",
+    releaseAt: null,
+  };
+  mockedProductData.mockResolvedValue({ ...facts, purchaseStatus: { kind: "on-hold" } });
+  expect(await getLiveProductByCode("fable", "US")).toMatchObject({
+    isAvailable: false,
+    isUpcoming: false,
+    purchaseStatus: { kind: "on-hold" },
+  });
+  mockedProductData.mockResolvedValue(facts);
+  expect(await getLiveProductByCode("fable", "US")).toMatchObject({ isUpcoming: true });
 });
 
 it("passes product SEO through without replacing the real name or commerce", async () => {

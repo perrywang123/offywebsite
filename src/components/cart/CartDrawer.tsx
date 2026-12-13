@@ -5,7 +5,7 @@ import Image from "next/image";
 import { CountryTrigger } from "@/components/market/CountrySelector";
 import { UnavailableBagLine } from "@/components/cart/UnavailableBagLine";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
-import { RestockingNotice } from "@/components/product/RestockingNotice";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { cartTotal, formatPrice } from "@/lib/pricing";
@@ -105,6 +105,10 @@ export function CartDrawer() {
     ({ line, product }) =>
       product.maxQuantityPerOrder !== undefined && line.quantity > product.maxQuantityPerOrder,
   );
+  const hasOnHoldItems = items.some(({ product }) => product.purchaseStatus?.kind === "on-hold");
+  const hasSoldOutItems = items.some(
+    ({ product }) => !product.available && product.purchaseStatus?.kind !== "on-hold",
+  );
   if (!mounted) return null;
 
   return (
@@ -187,7 +191,7 @@ export function CartDrawer() {
                       />
                     )}
                   </div>
-                  <div className="flex flex-1 flex-col">
+                  <div className="flex min-w-0 flex-1 flex-col">
                     {/* 线上有 49 字符的长商品名(方案 #41):不夹住的话行高在
                         52px↔12px 之间抖,价格与步进器的间距跟着乱跳。 */}
                     <p className="line-clamp-2 text-sm font-medium">
@@ -200,8 +204,14 @@ export function CartDrawer() {
                           ? "Gift"
                           : formatPrice(product.priceCents, product.currency, locale)}
                     </p>
-                    {product.isRestocking && <RestockingNotice className="mt-1 mb-2" />}
-                    {product.styleName && (
+                    {product.purchaseStatus && (
+                      <ProductStatusNotice
+                        status={product.purchaseStatus}
+                        compact={product.purchaseStatus.kind === "on-hold"}
+                        className="mt-1 mb-2"
+                      />
+                    )}
+                    {product.styleName && product.purchaseStatus?.kind !== "on-hold" && (
                       <Link
                         href={toteGiftPath(line.variantId)}
                         onClick={close}
@@ -237,8 +247,9 @@ export function CartDrawer() {
                           type="button"
                           onClick={() => changeQuantity(line.code, line.quantity + 1)}
                           disabled={
-                            product.maxQuantityPerOrder !== undefined &&
-                            line.quantity >= product.maxQuantityPerOrder
+                            product.purchaseStatus?.kind === "on-hold" ||
+                            (product.maxQuantityPerOrder !== undefined &&
+                              line.quantity >= product.maxQuantityPerOrder)
                           }
                           className="text-ink-soft h-11 w-11 disabled:opacity-40"
                         >
@@ -262,7 +273,7 @@ export function CartDrawer() {
               <div className="mb-4 flex justify-between text-sm font-semibold">
                 <span>{t("subtotal")}</span>
                 <span className="tabular-nums">
-                  {subtotal.mixed || missing.length > 0
+                  {subtotal.mixed || missing.length > 0 || hasOnHoldItems
                     ? "—"
                     : formatPrice(subtotal.cents, subtotal.currency, locale)}
                 </span>
@@ -288,7 +299,12 @@ export function CartDrawer() {
                   <p>{t("shippingUsException")}</p>
                 </div>
               </div>
-              {items.some((x) => !x.product.available) && (
+              {hasOnHoldItems && (
+                <p role="status" className="text-ink-soft mb-3 text-sm">
+                  {t("removeOnHold")}
+                </p>
+              )}
+              {hasSoldOutItems && (
                 <p role="status" className="text-ink-soft mb-3 text-sm">
                   Some items are sold out. Remove them to continue.
                 </p>
@@ -331,7 +347,8 @@ export function CartDrawer() {
                   overPurchaseLimit ||
                   giftChecks.length > 0 ||
                   subtotal.mixed ||
-                  items.some((x) => !x.product.available)
+                  hasOnHoldItems ||
+                  hasSoldOutItems
                 }
                 aria-busy={checkout.pending}
                 className="bg-accent text-cream hover:bg-accent-deep flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-colors disabled:opacity-70"

@@ -47,8 +47,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
           dimensions: product.dimensions,
           emotionTags: product.emotionTags,
           images: giftStyle?.image ? [giftStyle.image] : product.images,
-          available: giftStyle?.available ?? product.isAvailable,
-          isRestocking: product.isRestocking,
+          available:
+            product.purchaseStatus?.kind !== "on-hold" &&
+            (giftStyle?.available ?? product.isAvailable),
+          purchaseStatus: product.purchaseStatus,
+          isRestocking: product.purchaseStatus?.kind === "restocking" ? true : undefined,
           maxQuantityPerOrder: giftStyle ? 1 : product.maxQuantityPerOrder,
           ...(giftStyle ? { variantId: giftStyle.id, styleName: giftStyle.name } : {}),
         },

@@ -30,7 +30,7 @@
 - 浏览器/搜索图标使用用户 2026-11-17 提供的方形黑白 OFFY 画稿（public/assets/brand/offy-search-logo.png），等比生成 96×96 PNG；保持完整画稿，不拉伸、不改变 Header 横版 Logo。
 - 页面进入动画的 transform 会影响 fixed 定位。PDP 手机购买条使用 sticky bottom-0；上排市场价格与 1 OFFY · 当前币种，下排等宽 Add to Bag 描边 / Buy Now 黑底胶囊，48px 高、10px 间距。桌面在原信息区并列双按钮。立即购买仅当前商品 1 件，不改已有袋子；跳转中禁用两按钮，失败原地重试。预告 quick view Portal 到 body。
 - 购物袋运费提示采用小型线性购物车图标、浅灰竖分隔线与两段灰色说明组合；文字自然换行，与小计和 Checkout 保持明确间距。装饰图标不参与读屏，实际运费仍由 Shopify 结账确定。
-- Shopify 标记为 `restocking` 且当前可买的商品，在桌面购买按钮上方、手机吸底购买条内及购物袋该商品价格下显示浅米色 Restocking 标签和 May take longer to ship。窄屏自然换行，购买按钮保持正常样式。
+- Shopify 标记为 `restocking` 且当前可买的商品使用浅米色 Pre-order 标签。桌面购买区、手机吸底条和购物袋商品价格下展示完整预计发货日期，日期未定时使用 May take longer to ship。首页商品卡、商品列表及相关商品使用短日期。Shopify 标记为 `on hold` 的商品保留图文和详情链接，使用中性 Sold out 标签，购买区展示 No restock planned at this time. 购物袋保留该行供移除，并提示移除售罄商品后再结算。状态文案在窄屏自然换行。
 - `.hscroll` 用于分类和本商品缩略图；同系列换款入口在页尾网格，展示当前市场 Shopify 完整系列中的全部其他商品，排除当前款并保留返回顺序，不再截断为六款。网格及本商品图集不变。
 - 商品信息区以商品名和市场价格开头，系列入口放在面包屑。赠礼标题下常显三列 3:4 图片，购买门槛来自当前 Shopify 规则。Shopify 简介和正文接在赠礼、服装与眼镜信息之后，合为无标题的常显段落，收紧段间和底部间距。服装细节区暂停展示。原比例的尺寸和材质图紧接正文，点开图片可滑动、用方向键切换和关闭。
 - 手提包赠礼页在领取条件下用商品图和款名展示 Shopify Style。手机两列，桌面四列。首次展示合照，显式选款后主图与手机吸底同步。合格购物袋的领取或换款操作始终保留一件赠礼。
@@ -44,7 +44,7 @@
 
 - Ship to：Header 与购物袋入口；桌面右侧面板，手机底部弹层；搜索 Shopify 当前支持目的地，显式确认后刷新同一 URL。非空购物袋保留并重新核对，缺失商品不显示旧事实。
 
-- 首页造型推荐（2026-11-11 用户确认并已发布）：保留原 Shop by Category 标题、container-site / section-y 宽度间距与 4:5 cover 商品卡，不使用收窄方形画布或紧凑侧栏。主区标题统一 FEATURED，区域区标题 REGIONAL EXCLUSIVE，两者为同字号/字重的 h3（24px / md 30px），均位于匹配的桌面三列/手机两列网格上方。区域红色角标沿用共享 ProductCard。下方保留 All Products 圆形商品缩略图名册，覆盖当前市场全部非周边公仔，不受精选六款限制；不替换成三系列入口。只读 Shopify FEATURED 集合（handle: featured），失败保留实时日期选品逻辑。其他页面、原三个系列和支付不变。
+- 首页造型推荐（2026-11-11 用户确认并已发布）：保留原 Shop by Category 标题、container-site / section-y 宽度间距与 4:5 cover 商品卡，不使用收窄方形画布或紧凑侧栏。主区标题统一 FEATURED，区域区标题 REGIONAL EXCLUSIVE，两者为同字号/字重的 h3（24px / md 30px），均位于匹配的桌面三列/手机两列网格上方。区域红色角标沿用共享 ProductCard。下方的 All Products 圆形名册覆盖当前市场全部非周边公仔，每项仅显示缩略图和商品名，点击进入详情页，不受精选六款限制。只读 Shopify FEATURED 集合（handle: featured），失败保留实时日期选品逻辑。其他页面、原三个系列和支付不变。
 
 ## 验收
 

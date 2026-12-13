@@ -34,10 +34,11 @@ export function toLiveProduct(
     typeof item.available !== "boolean"
   )
     throw new CatalogUnavailableError();
-  const { releaseAt } = item;
+  const { releaseAt, purchaseStatus } = item;
+  const onHold = purchaseStatus?.kind === "on-hold";
   const reachedRelease = typeof releaseAt === "string" && Date.parse(releaseAt) <= Date.now();
-  const upcoming = releaseAt !== undefined && (!reachedRelease || !item.available);
-  const isAvailable = item.available && !upcoming;
+  const upcoming = !onHold && releaseAt !== undefined && (!reachedRelease || !item.available);
+  const isAvailable = item.available && !upcoming && !onHold;
   return {
     code: item.handle,
     slug: item.handle,
@@ -52,7 +53,7 @@ export function toLiveProduct(
     featured: false,
     isAvailable,
     isUpcoming: upcoming,
-    ...(isAvailable && item.isRestocking ? { isRestocking: true } : {}),
+    ...(purchaseStatus && (onHold || isAvailable) ? { purchaseStatus } : {}),
     ...(upcoming ? { releaseAt } : {}),
     ...(item.maxQuantityPerOrder === undefined
       ? {}

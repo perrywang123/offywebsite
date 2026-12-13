@@ -22,6 +22,10 @@ import { isOrderGiftCode, orderGiftNames, SWAN_QUEEN_GIFT_CODE } from "@/lib/ord
 import { registerMetaProducts, observeMeta, metaCartData } from "@/components/marketing/runtime";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
 import { MARKET_REVIEW_BAG } from "@/lib/market";
+import {
+  productPurchaseStatusSchema,
+  type ProductPurchaseStatus,
+} from "@/lib/catalog/purchase-status";
 const STORAGE_KEY = "offy.cart.v1";
 export interface CartCatalogEntry {
   code: string;
@@ -30,7 +34,7 @@ export interface CartCatalogEntry {
   priceCents: number;
   currency: string;
   available: boolean;
-  isRestocking?: true;
+  purchaseStatus?: ProductPurchaseStatus;
   maxQuantityPerOrder?: 1;
   styleName?: string;
 }
@@ -62,7 +66,7 @@ const itemSchema = z.object({
     amountCents: z.number().int().nonnegative().safe(),
   }),
   available: z.boolean(),
-  isRestocking: z.literal(true).optional().catch(undefined),
+  purchaseStatus: productPurchaseStatusSchema.optional(),
   maxQuantityPerOrder: z.literal(1).optional(),
   variantId: z.string().regex(SHOPIFY_VARIANT_ID).optional(),
   styleName: z.string().min(1).optional(),
@@ -78,8 +82,8 @@ function entry(value: unknown): CartCatalogEntry {
     images: p.images,
     priceCents: p.price.amountCents,
     currency: p.price.currency.toUpperCase(),
-    available: p.available,
-    ...(p.available && p.isRestocking ? { isRestocking: true } : {}),
+    available: p.available && p.purchaseStatus?.kind !== "on-hold",
+    ...(p.purchaseStatus ? { purchaseStatus: p.purchaseStatus } : {}),
     maxQuantityPerOrder: isOrderGiftCode(p.code) ? 1 : p.maxQuantityPerOrder,
     ...(p.styleName ? { styleName: p.styleName } : {}),
   };
@@ -273,7 +277,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       mounted,
       refresh,
       add: (code, qty = 1, maxQuantityPerOrder) => {
-        if (isOrderGiftCode(code)) return false;
+        if (isOrderGiftCode(code) || catalog[code]?.purchaseStatus?.kind === "on-hold")
+          return false;
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
         const limit = catalog[code]?.maxQuantityPerOrder ?? maxQuantityPerOrder;
         if (limit !== undefined && before + qty > limit) return false;
@@ -289,12 +294,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return true;
       },
       addToteGift: (variantId) => {
-        if (!hydrated.current || !SHOPIFY_VARIANT_ID.test(variantId)) return;
+        if (
+          !hydrated.current ||
+          !SHOPIFY_VARIANT_ID.test(variantId) ||
+          catalog[TOTE_GIFT_CODE]?.purchaseStatus?.kind === "on-hold"
+        )
+          return;
         updateLines(selectToteGift(linesRef.current, variantId));
         open();
       },
       addSwanGift: () => {
-        if (!hydrated.current) return;
+        if (!hydrated.current || catalog[SWAN_QUEEN_GIFT_CODE]?.purchaseStatus?.kind === "on-hold")
+          return;
         const current = linesRef.current;
         updateLines(
           current.some(({ code }) => code === SWAN_QUEEN_GIFT_CODE)
@@ -306,6 +317,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove: (code) => updateLines(removeLine(linesRef.current, code)),
       setQty: (code, qty) => {
         const before = linesRef.current.find((i) => i.code === code)?.quantity ?? 0;
+        if (qty > before && catalog[code]?.purchaseStatus?.kind === "on-hold") return;
         const limit = isOrderGiftCode(code) ? 1 : catalog[code]?.maxQuantityPerOrder;
         if (limit !== undefined && qty > limit && qty > before) return;
         const next = setQuantity(linesRef.current, code, qty);

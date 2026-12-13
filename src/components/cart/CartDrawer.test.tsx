@@ -168,7 +168,7 @@ describe("CartDrawer × live catalog (/api/products-backed)", () => {
             priceCents: 4500,
             currency: "USD",
             available: true,
-            isRestocking: true,
+            purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
           },
         },
       }),
@@ -176,8 +176,33 @@ describe("CartDrawer × live catalog (/api/products-backed)", () => {
     render(<CartDrawer />);
     const item = screen.getByText("诺尔").closest("li");
     expect(item).toHaveTextContent("restocking.label");
-    expect(item).toHaveTextContent("restocking.shippingHint");
+    expect(item).toHaveTextContent("restocking.expectedDate");
     expect(screen.getByRole("button", { name: "checkout" })).toBeEnabled();
+  });
+
+  it("keeps a held line removable while blocking increases and checkout", async () => {
+    const cart = baseCart({
+      lines: [{ code: "fable", quantity: 1 }],
+      catalog: {
+        fable: {
+          code: "fable",
+          name: { zh: "SUNNY SIDE UP", en: "SUNNY SIDE UP" },
+          images: [],
+          priceCents: 4500,
+          currency: "USD",
+          available: false,
+          purchaseStatus: { kind: "on-hold" },
+        },
+      },
+    });
+    mockUseCart.mockReturnValue(cart);
+    render(<CartDrawer />);
+    expect(screen.getByText("onHold.label")).toBeVisible();
+    expect(screen.getByText("removeOnHold")).toBeVisible();
+    expect(screen.getByRole("button", { name: "+" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "checkout" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "remove" }));
+    expect(cart.remove).toHaveBeenCalledWith("fable");
   });
 
   it("renders a cart line using the live catalog entry(name/price/image), not a bundled static import", () => {

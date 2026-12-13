@@ -40,15 +40,20 @@ describe("listShopifyProducts", () => {
       featuredImage: null,
       availableForSale: true,
       productStatus: { type: "single_line_text_field", value: "restocking" },
+      expectedShipDate: { type: "date", value: "2026-12-30" },
       priceRange: { minVariantPrice: { amount: "43.90", currencyCode: "USD" } },
     };
     const f = mockFetch({ data: { collectionByHandle: { products: { nodes: [item] } } } });
     expect(await fetchShopifyCollectionProducts("frontpage", "US", f)).toMatchObject([
-      { handle: "test-product", available: true, isRestocking: true },
+      {
+        handle: "test-product",
+        available: true,
+        purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
+      },
     ]);
     const { query } = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body));
     expect(query).toMatch(/metafield\(namespace:\s*"custom",\s*key:\s*"product_status"\)/);
-    expect(query).not.toContain("expected_ship_date");
+    expect(query).toMatch(/metafield\(namespace:\s*"custom",\s*key:\s*"expected_ship_date"\)/);
   });
 
   it("retains a Shopify release schedule in collection products", async () => {

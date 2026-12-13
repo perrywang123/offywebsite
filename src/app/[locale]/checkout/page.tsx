@@ -25,6 +25,7 @@ import { Link } from "@/i18n/navigation";
 import { checkoutRedirectUrl } from "@/lib/checkout-redirect";
 import { cartTotal, formatPrice } from "@/lib/pricing";
 import { useCart, type CartCatalogEntry } from "@/components/cart/CartProvider";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 
 type Provider = "paypal" | "stripe" | "shopify";
 type Notice = "cancelled" | "failed" | null;
@@ -120,6 +121,7 @@ export default function CheckoutPage() {
       quantity: x.line.quantity,
     })),
   );
+  const hasOnHoldItems = items.some(({ product }) => product.purchaseStatus?.kind === "on-hold");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -129,7 +131,8 @@ export default function CheckoutPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (items.length === 0 || inFlight.current || catalogStatus !== "ready") return;
+    if (items.length === 0 || inFlight.current || catalogStatus !== "ready" || hasOnHoldItems)
+      return;
     if (items.length !== lines.length) {
       setError("checkout_failed");
       return;
@@ -396,7 +399,12 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting || subtotal.mixed || items.some((x) => !x.product.available)}
+              disabled={
+                submitting ||
+                subtotal.mixed ||
+                hasOnHoldItems ||
+                items.some((x) => !x.product.available)
+              }
               aria-busy={submitting}
               className="bg-accent text-cream hover:bg-accent-deep h-12 w-full rounded-full text-sm font-medium transition-colors disabled:opacity-70"
             >
@@ -410,9 +418,16 @@ export default function CheckoutPage() {
             <ul className="space-y-3 text-sm">
               {items.map(({ line, product }) => (
                 <li key={line.code} className="flex justify-between gap-3">
-                  <span className="min-w-0">
+                  <div className="min-w-0">
                     {locale === "zh" ? product.name.zh : product.name.en} × {line.quantity}
-                  </span>
+                    {product.purchaseStatus && (
+                      <ProductStatusNotice
+                        status={product.purchaseStatus}
+                        compact
+                        className="mt-1.5"
+                      />
+                    )}
+                  </div>
                   <span className="shrink-0 tabular-nums">
                     {formatPrice(product.priceCents * line.quantity, product.currency, locale)}
                   </span>
@@ -422,11 +437,21 @@ export default function CheckoutPage() {
             <div className="border-cream-line mt-4 flex justify-between border-t pt-4 font-medium">
               <span>{t("summary")}</span>
               <span className="tabular-nums">
-                {subtotal.mixed ? "—" : formatPrice(subtotal.cents, subtotal.currency, locale)}
+                {subtotal.mixed || hasOnHoldItems
+                  ? "—"
+                  : formatPrice(subtotal.cents, subtotal.currency, locale)}
               </span>
             </div>
             {subtotal.mixed && (
               <p className="text-ink-muted mt-2 text-xs">{tCart("mixedCurrency")}</p>
+            )}
+            {hasOnHoldItems && (
+              <div role="status" className="text-ink-soft mt-3 grid gap-2 text-sm">
+                <p>{tCart("removeOnHold")}</p>
+                <Link href="/cart" className="link-line tap-target--quiet justify-self-start">
+                  {tCart("title")}
+                </Link>
+              </div>
             )}
           </aside>
         </div>

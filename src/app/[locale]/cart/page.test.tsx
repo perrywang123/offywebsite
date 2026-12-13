@@ -117,6 +117,23 @@ describe("/cart 页 · Checkout 直达 Shopify", () => {
     expect(screen.getByRole("button", { name: "checkout" })).toBeEnabled();
   });
 
+  it("explains why a held product must be removed before checkout", async () => {
+    const cart = cartWithItem();
+    mockUseCart.mockReturnValue({
+      ...cart,
+      catalog: {
+        noir: { ...cart.catalog.noir, available: false, purchaseStatus: { kind: "on-hold" } },
+      },
+    });
+    render(<CartPage />);
+    expect(screen.getByText("onHold.label")).toBeVisible();
+    expect(screen.getByText("removeOnHold")).toBeVisible();
+    expect(screen.getByRole("button", { name: "+" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "checkout" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "remove" }));
+    expect(cart.remove).toHaveBeenCalledWith("noir");
+  });
+
   it("点击后 POST /api/payments/checkout 并跳转到返回的 Shopify url", async () => {
     const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
       async () =>

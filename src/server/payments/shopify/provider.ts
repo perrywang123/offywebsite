@@ -95,6 +95,10 @@ export class ShopifyPaymentProvider implements PaymentProvider {
               }
             : null,
         });
+        if (product?.purchaseStatus?.kind === "on-hold") {
+          failures.push({ code: item.code, reason: "product_on_hold" });
+          continue;
+        }
         // 售罄/下架/仅有报价的商品此前只是在整单里被"顺带"拒掉,顾客拿到的是一个
         // 没有主语的 400(方案 P0-3:一路点到结算才被 400 拦下)。这里把原因分成
         // 两类并**逐件指名**,让购物袋能说清"哪一件买不了、先移除再试"。
@@ -149,6 +153,7 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         ok: false,
         status: 400,
         error:
+          failures.find((f) => f.reason === "product_on_hold")?.reason ??
           failures.find((f) => f.reason === "unavailable_items")?.reason ??
           failures.find((f) => f.reason === "purchase_limit_exceeded")?.reason ??
           failures.find((f) => f.reason === "gift_style_required")?.reason ??

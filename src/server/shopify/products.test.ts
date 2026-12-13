@@ -75,19 +75,26 @@ function mockFetch(json: unknown, ok = true): typeof fetch {
 
 describe("fetchProductData", () => {
   it.each([
-    [{ type: "single_line_text_field", value: " Restocking " }, true],
-    [{ type: "single_line_text_field", value: "in_stock" }, undefined],
-    [{ type: "boolean", value: "restocking" }, undefined],
-    [null, undefined],
+    [
+      " Restocking ",
+      "single_line_text_field",
+      "2026-12-30",
+      { kind: "restocking", expectedShipDate: "2026-12-30" },
+    ],
+    ["REDSTOCKING", "single_line_text_field", "2027-02-30", { kind: "restocking" }],
+    [" On Hold ", "single_line_text_field", "2026-12-30", { kind: "on-hold" }],
+    ["in_stock", "single_line_text_field", "2026-12-30", undefined],
+    ["restocking", "boolean", "2026-12-30", undefined],
   ])(
-    "reads an optional Shopify restocking status without changing availability (%j)",
-    async (productStatus, expected) => {
+    "reads Shopify status %s and validates its date without changing raw stock",
+    async (value, type, date, expected) => {
       const f = mockFetch({
         data: {
           product: {
             title: "Test product",
             availableForSale: true,
-            productStatus,
+            productStatus: { type, value },
+            expectedShipDate: { type: "date", value: date },
             collections: { nodes: [] },
             images: { nodes: [] },
             variants: {
@@ -104,10 +111,10 @@ describe("fetchProductData", () => {
       });
       const product = await fetchProductData("test-product", f, "US");
       expect(product?.available).toBe(true);
-      expect(product?.isRestocking).toBe(expected);
+      expect(product?.purchaseStatus).toEqual(expected);
       const { query } = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body));
       expect(query).toMatch(/metafield\(namespace:\s*"custom",\s*key:\s*"product_status"\)/);
-      expect(query).not.toContain("expected_ship_date");
+      expect(query).toContain("expected_ship_date");
     },
   );
 

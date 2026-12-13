@@ -84,6 +84,10 @@ describe("shopper-visible gift offers", () => {
     { label: "not published", nodes: [null] },
     { label: "not available", nodes: [{ ...reward, availableForSale: false }] },
     {
+      label: "on hold",
+      nodes: [{ ...reward, productStatus: { type: "single_line_text_field", value: "On Hold" } }],
+    },
+    {
       label: "backordered",
       nodes: [
         {

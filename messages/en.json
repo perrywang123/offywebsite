@@ -46,6 +46,8 @@
       "checkoutRedirecting": "Redirecting to checkout…",
       "checkoutFallback": "We can’t open checkout right now. Your bag is saved. Please try again.",
       "checkoutBlocked": "These items can't be checked out right now: {items}. Remove them from your bag and try again.",
+      "removeOnHold": "Remove the sold-out items to continue to checkout.",
+      "checkoutOnHold": "{items} sold out. Remove these items to continue.",
       "checkoutPurchaseLimit": "Limit 1 per order for {items}. Reduce the quantity and try again.",
       "checkoutBlockedGeneric": "Some items in your bag can't be checked out right now. Please review your bag and try again."
     },
@@ -182,8 +184,14 @@
     },
     "upcomingNotice": "Revealing soon",
     "restocking": {
-      "label": "Restocking",
-      "shippingHint": "May take longer to ship"
+      "label": "Pre-order",
+      "shippingHint": "May take longer to ship",
+      "expectedDate": "Expected to ship {date}",
+      "shortDate": "Est. ship {date}"
+    },
+    "onHold": {
+      "label": "Sold out",
+      "purchaseHint": "No restock planned at this time."
     },
     "launch": {
       "comingSoon": "Coming soon",

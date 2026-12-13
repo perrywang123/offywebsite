@@ -78,6 +78,17 @@ describe("homepage curated looks", () => {
     expect((await getHomeLooks("GB")).products).toEqual([]);
   });
 
+  it("keeps a merchant-selected held card with its live status", async () => {
+    const held = {
+      ...product("p0"),
+      isAvailable: false,
+      purchaseStatus: { kind: "on-hold" as const },
+    };
+    vi.mocked(getLiveProductsBySeries).mockResolvedValue([held]);
+    vi.mocked(fetchShopifyCollectionProducts).mockResolvedValue([candidate("p0")]);
+    expect((await getHomeLooks("GB")).products).toEqual([held]);
+  });
+
   it("does not create a single-country badge for a product visible in multiple countries", async () => {
     vi.mocked(getRegionalProducts).mockResolvedValue([
       { ...candidate("p0"), countries: ["GB", "US"] },

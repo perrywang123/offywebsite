@@ -19,6 +19,7 @@ import { env } from "@/lib/env";
 import { pickCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/pricing";
 import { PurchaseActions } from "@/components/product/PurchaseActions";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { MetaProductView } from "@/components/marketing/MetaTracking";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { StickyBuyBar } from "@/components/product/StickyBuyBar";
@@ -115,6 +116,7 @@ export default async function ProductDetailPage({
         gift={product.toteGift}
         images={product.images}
         initialVariantId={initialVariantId}
+        purchaseStatus={product.purchaseStatus}
         description={description.filter(({ text }) => !giftCopy.test(text))}
       />
     );
@@ -130,6 +132,7 @@ export default async function ProductDetailPage({
         }
         rewardVariantId={product.shopifyVariantId}
         available={product.isAvailable}
+        purchaseStatus={product.purchaseStatus}
       />
     );
   const releaseAt = product.releaseAt ?? null;
@@ -262,9 +265,10 @@ export default async function ProductDetailPage({
                   {formatPrice(product.priceCents, product.currency, locale)}
                 </p>
               )}
-              {product.maxQuantityPerOrder !== undefined && (
-                <p className="text-ink-soft w-full text-sm">{tCommon("cart.orderLimit")}</p>
-              )}
+              {product.purchaseStatus?.kind !== "on-hold" &&
+                product.maxQuantityPerOrder !== undefined && (
+                  <p className="text-ink-soft w-full text-sm">{tCommon("cart.orderLimit")}</p>
+                )}
             </div>
 
             {product.isUpcoming ? (
@@ -279,7 +283,7 @@ export default async function ProductDetailPage({
                   code={product.code}
                   isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
                   isUpcoming={false}
-                  isRestocking={product.isRestocking}
+                  purchaseStatus={product.purchaseStatus}
                   maxQuantityPerOrder={product.maxQuantityPerOrder}
                 />
               </div>
@@ -360,6 +364,13 @@ export default async function ProductDetailPage({
                   <p className="text-ink-soft mt-2 truncate text-xs">
                     {locale === "zh" ? sibling.name.zh : sibling.name.en}
                   </p>
+                  {sibling.purchaseStatus && (
+                    <ProductStatusNotice
+                      status={sibling.purchaseStatus}
+                      compact
+                      className="mt-1.5"
+                    />
+                  )}
                 </Link>
               ))}
             </div>
@@ -379,7 +390,7 @@ export default async function ProductDetailPage({
           locale={locale}
           isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
           isUpcoming={false}
-          isRestocking={product.isRestocking}
+          purchaseStatus={product.purchaseStatus}
           maxQuantityPerOrder={product.maxQuantityPerOrder}
         />
       )}

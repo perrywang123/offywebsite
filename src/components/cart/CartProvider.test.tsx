@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CartProvider, useCart } from "./CartProvider";
 import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
@@ -12,14 +12,18 @@ const STORAGE_KEY = "offy.cart.v1";
 
 /** 一个把购物车状态暴露到 DOM 上、方便断言的探针组件。 */
 function Probe() {
-  const { lines, catalogLoaded, count, catalog } = useCart();
+  const { lines, catalogLoaded, count, catalog, add, setQty } = useCart();
   return (
     <div>
       <span data-testid="lines">{JSON.stringify(lines)}</span>
       <span data-testid="loaded">{String(catalogLoaded)}</span>
       <span data-testid="count">{String(count)}</span>
       <span data-testid="tote-style">{catalog[TOTE_GIFT_CODE]?.styleName}</span>
-      <span data-testid="restocking">{String(catalog.offy_redrush?.isRestocking)}</span>
+      <span data-testid="purchase-status">
+        {JSON.stringify(catalog.offy_redrush?.purchaseStatus)}
+      </span>
+      <button onClick={() => add("offy_redrush")}>Add test item</button>
+      <button onClick={() => setQty("offy_redrush", 3)}>Increase test quantity</button>
     </div>
   );
 }
@@ -85,7 +89,10 @@ describe("CartProvider 健壮性", () => {
   it.each(["catalog", "detail"] as const)(
     "keeps restocking status in current bag facts from %s",
     async (source) => {
-      const restockingProduct = { ...PRODUCT, isRestocking: true };
+      const restockingProduct = {
+        ...PRODUCT,
+        purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
+      };
       const get = vi.fn(async (input: RequestInfo | URL) =>
         Response.json(
           String(input) === "/api/products"
@@ -99,11 +106,33 @@ describe("CartProvider 健壮性", () => {
           <Probe />
         </CartProvider>,
       );
-      await waitFor(() => expect(screen.getByTestId("restocking")).toHaveTextContent("true"));
+      await waitFor(() =>
+        expect(screen.getByTestId("purchase-status")).toHaveTextContent("2026-12-30"),
+      );
       expect(lines()).toEqual([{ code: "offy_redrush", quantity: 2 }]);
       expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]")).toEqual(lines());
     },
   );
+
+  it("keeps a saved on-hold product and refuses increases in the bag store", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          products: [{ ...PRODUCT, available: false, purchaseStatus: { kind: "on-hold" } }],
+        }),
+      ),
+    );
+    render(
+      <CartProvider>
+        <Probe />
+      </CartProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("purchase-status")).toHaveTextContent("on-hold"));
+    fireEvent.click(screen.getByRole("button", { name: "Add test item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Increase test quantity" }));
+    expect(lines()).toEqual([{ code: "offy_redrush", quantity: 2 }]);
+  });
 
   it("restores the explicitly selected tote style through the variant-aware market lookup", async () => {
     const variantId = "gid://shopify/ProductVariant/22";

@@ -4,7 +4,7 @@ import { catalogResult } from "@/server/catalog/result";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { teaserSeries, upcomingIps } from "@/lib/catalog";
+import { getProductHandleAlias, teaserSeries, upcomingIps } from "@/lib/catalog";
 import { newsItems } from "@/lib/content";
 import { configuredHero, homeLaunchHandle, homeProductHandle } from "@/lib/home-content";
 import { getPublishedHomeContent } from "@/server/home-content/store";
@@ -60,13 +60,19 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   ]);
   const unavailable = looksResult.status === "unavailable" || allResult.status === "unavailable";
   const allProducts = allResult.status === "ready" ? allResult.data : [];
-  const slides = configuredHero(content);
+  const productsByCode = new Map(allProducts.map((product) => [product.code, product]));
+  const productFor = (href?: string) => {
+    const handle = href ? homeProductHandle(href, env.SITE_URL) : null;
+    return handle ? productsByCode.get(getProductHandleAlias(handle) ?? handle) : undefined;
+  };
+  const slides = configuredHero(content).map((slide) => ({
+    ...slide,
+    purchaseStatus: productFor(slide.href)?.purchaseStatus,
+  }));
   const serverNow = Date.now();
   const launchFor = (product: typeof featureLaunch) =>
     product?.isUpcoming ? { releaseAt: product.releaseAt ?? null, serverNow } : undefined;
-  const featureHandle = homeProductHandle(feature.href, env.SITE_URL);
-  const featureProduct =
-    featureLaunch ?? allProducts.find((product) => product.code === featureHandle);
+  const featureProduct = featureLaunch ?? productFor(feature.href);
   const news = items.map((item, index) => {
     const original = newsItems[index];
     return {
@@ -78,6 +84,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       image: item.image,
       href: item.href,
       launch: launchFor(itemLaunches[index]),
+      purchaseStatus: (itemLaunches[index] ?? productFor(item.href))?.purchaseStatus,
     };
   });
 
@@ -142,7 +149,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               </Link>
             </Reveal>
             <NewsGrid
-              feature={{ ...feature, launch: launchFor(featureLaunch) }}
+              feature={{
+                ...feature,
+                launch: launchFor(featureLaunch),
+                purchaseStatus: featureProduct?.purchaseStatus,
+              }}
               items={news}
               texts={{
                 featureAlt:

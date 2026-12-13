@@ -3,6 +3,7 @@ import { flagEmoji, regionBadgeLabel, regionBadgeShortLabel } from "@/lib/geo";
 import { Link } from "@/i18n/navigation";
 import type { Product } from "@/lib/catalog";
 import { formatPrice } from "@/lib/pricing";
+import { ProductStatusNotice } from "./ProductStatusNotice";
 
 export function ProductCard({
   product,
@@ -27,7 +28,8 @@ export function ProductCard({
   // 结算才被 400 拦下(方案 P0-3 配套 / R11)。这里只改**呈现**:
   // 图上常显 Sold out、图片变淡、取消图片区跳转;列表层仍不过滤(商家要靠
   // 列表看到哪些下架了)。
-  const soldOut = !product.isAvailable && !product.isUpcoming;
+  const soldOut =
+    !product.isAvailable && !product.isUpcoming && product.purchaseStatus?.kind !== "on-hold";
   const secondImage = soldOut ? undefined : product.images[1];
   const revealLabel = locale === "zh" ? "待揭晓" : "Revealing soon";
   const badgeLabel = locale === "zh" ? "新品上市" : "New in";
@@ -138,6 +140,9 @@ export function ProductCard({
           {product.isUpcoming ? revealLabel : price}
         </span>
       </div>
+      {product.purchaseStatus && (
+        <ProductStatusNotice status={product.purchaseStatus} compact className="mt-1.5" />
+      )}
     </div>
   );
 }

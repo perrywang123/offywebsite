@@ -55,6 +55,7 @@ export interface CheckoutItemFailure {
   reason:
     | "unknown_items"
     | "unavailable_items"
+    | "product_on_hold"
     | "purchase_limit_exceeded"
     | "gift_not_qualified"
     | "gift_style_required"

@@ -46,6 +46,8 @@
       "checkoutRedirecting": "正在前往结算…",
       "checkoutFallback": "暂时无法打开结算，购物袋已保留，请重试。",
       "checkoutBlocked": "这些商品目前无法结算：{items}。请先从购物袋移除，再重试。",
+      "removeOnHold": "移除已售罄的商品后即可继续结算。",
+      "checkoutOnHold": "{items} 已售罄，请移除相关商品后继续。",
       "checkoutPurchaseLimit": "{items} 每单限购 1 件，请减少数量后重试。",
       "checkoutBlockedGeneric": "购物袋里有商品目前无法结算，请检查购物袋后重试。"
     },
@@ -182,8 +184,14 @@
     },
     "upcomingNotice": "即将揭晓，敬请期待",
     "restocking": {
-      "label": "补货中",
-      "shippingHint": "发货时间可能延长"
+      "label": "预购",
+      "shippingHint": "发货时间可能延长",
+      "expectedDate": "预计 {date} 发货",
+      "shortDate": "预计 {date} 发货"
+    },
+    "onHold": {
+      "label": "已售罄",
+      "purchaseHint": "暂无补货计划。"
     },
     "launch": {
       "comingSoon": "即将开售",

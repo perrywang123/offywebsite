@@ -25,7 +25,15 @@ export function orderGiftEligibility(
   rules: readonly GiftRule[],
 ) {
   const code = gift?.code;
-  if (!gift || !code || !isOrderGiftCode(code) || gift.isUpcoming || gift.isQuoteOnly) return null;
+  if (
+    !gift ||
+    !code ||
+    !isOrderGiftCode(code) ||
+    gift.isUpcoming ||
+    gift.isQuoteOnly ||
+    gift.purchaseStatus?.kind === "on-hold"
+  )
+    return null;
   const rule = rules.find(({ id }) => id === ruleByGift[code]);
   if (!rule) return null;
   if (
@@ -42,6 +50,7 @@ export function orderGiftEligibility(
       isOrderGiftCode(product.code) ||
       !product.shopifyVariantId ||
       !product.isAvailable ||
+      product.purchaseStatus?.kind === "on-hold" ||
       product.isUpcoming ||
       product.isQuoteOnly ||
       product.priceCents <= 0 ||

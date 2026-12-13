@@ -33,6 +33,57 @@ const soldOut = (code: string, variantId: string): Product => ({
   shopifyVariantId: variantId,
 });
 
+it.each(["cart", "buy-now"] as const)(
+  "rejects a held product before creating a Shopify cart from %s",
+  async (intent) => {
+    const code = "fable";
+    const product: Product = {
+      ...soldOut(code, MOTARO_VARIANT),
+      isAvailable: true,
+      purchaseStatus: { kind: "on-hold" },
+    };
+    const createCart = vi.fn();
+    const provider = new ShopifyPaymentProvider({ createCart, configured: () => true });
+    await mockedProduct.withImplementation(
+      async () => product,
+      async () => {
+        expect(
+          await provider.createCheckout({ items: [{ code, quantity: 1 }], locale: "en", intent }),
+        ).toMatchObject({
+          ok: false,
+          status: 400,
+          error: "product_on_hold",
+          items: [{ code, reason: "product_on_hold" }],
+        });
+      },
+    );
+    expect(createCart).not.toHaveBeenCalled();
+  },
+);
+
+it("preserves Shopify checkout for a purchasable restocking item", async () => {
+  const code = "nova";
+  const product: Product = {
+    ...soldOut(code, MOTARO_VARIANT),
+    isAvailable: true,
+    purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
+  };
+  const createCart = vi.fn(async () => ({
+    id: "gid://shopify/Cart/test",
+    checkoutUrl: "https://shop.example.com/cart/test",
+  }));
+  const provider = new ShopifyPaymentProvider({ createCart, configured: () => true });
+  await mockedProduct.withImplementation(
+    async () => product,
+    async () => {
+      expect(
+        await provider.createCheckout({ items: [{ code, quantity: 2 }], locale: "en" }),
+      ).toMatchObject({ ok: true });
+    },
+  );
+  expect(createCart).toHaveBeenCalledWith([{ merchandiseId: MOTARO_VARIANT, quantity: 2 }]);
+});
+
 describe("illustrated tote gift checkout", () => {
   const toteCode = "offy-illustrated-tote-bag";
   const first = "gid://shopify/ProductVariant/501";

@@ -59,8 +59,7 @@ export const getHomeLooks = cache(async (country: string): Promise<HomeLooksData
     const product = byCode.get(item.handle);
     if (
       !product ||
-      !product.isAvailable ||
-      !item.available ||
+      (product.purchaseStatus?.kind !== "on-hold" && (!product.isAvailable || !item.available)) ||
       excluded.has(item.handle) ||
       selected.has(item.handle)
     )

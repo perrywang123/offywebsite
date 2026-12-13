@@ -12,6 +12,11 @@ import {
   type GiftRule,
 } from "./gift-rules";
 import { normalizeCountry, storefrontRequest } from "./storefront";
+import {
+  purchaseStatusFields,
+  purchaseStatusShape,
+  readPurchaseStatus,
+} from "./product-purchase-status";
 
 type GiftPresentation = { id: string; name?: string; image?: string; rewardTitle?: RegExp };
 type GiftTier = { id: string; minimum: number; name: string; url: string; handle: string };
@@ -72,24 +77,27 @@ const selectionSchema = z.object({
   campaign: z.unknown(),
 });
 
-const rewardProductSchema = z.object({
-  id: z.string(),
-  title: z.string().trim().min(1),
-  handle: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/),
-  availableForSale: z.literal(true),
-  featuredImage: imageSchema.nullable(),
-  variants: z.object({
-    nodes: z
-      .array(
-        z.object({
-          id: z.string(),
-          availableForSale: z.literal(true),
-          currentlyNotInStock: z.literal(false),
-        }),
-      )
-      .length(1),
-  }),
-});
+const rewardProductSchema = z
+  .object({
+    ...purchaseStatusShape,
+    id: z.string(),
+    title: z.string().trim().min(1),
+    handle: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/),
+    availableForSale: z.literal(true),
+    featuredImage: imageSchema.nullable(),
+    variants: z.object({
+      nodes: z
+        .array(
+          z.object({
+            id: z.string(),
+            availableForSale: z.literal(true),
+            currentlyNotInStock: z.literal(false),
+          }),
+        )
+        .length(1),
+    }),
+  })
+  .refine((product) => readPurchaseStatus(product)?.kind !== "on-hold");
 const collectionSchema = z.object({
   __typename: z.literal("Collection"),
   id: z.string(),
@@ -103,6 +111,7 @@ const rewardVariantSchema = z.object({
 const rewardsSchema = z.object({ nodes: z.array(z.unknown()) });
 const rewardFields = /* GraphQL */ `
   id title handle availableForSale featuredImage { url }
+  ${purchaseStatusFields}
   variants(first: 1) { nodes { id availableForSale currentlyNotInStock } }
 `;
 

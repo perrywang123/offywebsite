@@ -6,10 +6,12 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { HeroSlideData } from "@/lib/content";
+import type { ProductPurchaseStatus } from "@/lib/catalog/purchase-status";
+import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { CustomHeroBanner } from "./CustomHeroBanner";
 import styles from "./HeroCarousel.module.css";
 
-export type HeroSlide = HeroSlideData;
+export type HeroSlide = HeroSlideData & { purchaseStatus?: ProductPurchaseStatus };
 
 /**
  * 老板 2026-10 诉求 1:头图隐藏「查看详情」胶囊与左右箭头。
@@ -55,6 +57,13 @@ export function HeroCarousel({
     s.href && !(s.title && SHOW_HERO_DETAILS_CTA) ? (
       <Link href={s.href} data-hero-link className={styles.slideLink}>
         {node}
+        {s.purchaseStatus && (
+          <ProductStatusNotice
+            status={s.purchaseStatus}
+            compact
+            className="bg-paper absolute top-3 right-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg px-2 py-1 md:top-5 md:right-5"
+          />
+        )}
       </Link>
     ) : (
       <div className={styles.slideLink}>{node}</div>

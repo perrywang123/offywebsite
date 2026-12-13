@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { PurchaseActions } from "./PurchaseActions";
+import { PurchaseActions, type PurchaseActionsProps } from "./PurchaseActions";
 import { formatPrice } from "@/lib/pricing";
 
 /**
@@ -28,17 +28,12 @@ export function StickyBuyBar({
   locale,
   isAvailable,
   isUpcoming,
-  isRestocking,
+  purchaseStatus,
   maxQuantityPerOrder,
-}: {
-  code: string;
+}: PurchaseActionsProps & {
   priceCents: number;
   currency: string;
   locale: string;
-  isAvailable: boolean;
-  isUpcoming: boolean;
-  isRestocking?: true;
-  maxQuantityPerOrder?: 1;
 }) {
   const t = useTranslations("product");
   const price = formatPrice(priceCents, currency, locale);
@@ -46,7 +41,7 @@ export function StickyBuyBar({
   return (
     <div
       data-testid="pdp-buybar"
-      className="border-cream-line bg-cream/90 sticky bottom-0 z-30 border-t backdrop-blur md:hidden"
+      className={`border-cream-line sticky bottom-0 z-30 border-t backdrop-blur md:hidden ${purchaseStatus ? "bg-cream" : "bg-cream/90"}`}
     >
       {/* 内层用 container-site + safe-b:左右与站内版心一致(16px),
           底部留出 home indicator 的安全区(需 layout.tsx 的 viewportFit:"cover")。 */}
@@ -57,17 +52,19 @@ export function StickyBuyBar({
           </p>
         ) : (
           <>
-            <div className="mb-2.5 flex items-baseline justify-between gap-3">
-              <p className="font-display min-w-0 text-xl font-medium tabular-nums">{price}</p>
-              <p className="text-ink-soft shrink-0 text-[11px] tracking-wide">
-                1 OFFY · {currency}
-              </p>
-            </div>
+            {purchaseStatus?.kind !== "on-hold" && (
+              <div className="mb-2.5 flex items-baseline justify-between gap-3">
+                <p className="font-display min-w-0 text-xl font-medium tabular-nums">{price}</p>
+                <p className="text-ink-soft shrink-0 text-[11px] tracking-wide">
+                  1 OFFY · {currency}
+                </p>
+              </div>
+            )}
             <PurchaseActions
               code={code}
               isAvailable={isAvailable}
               isUpcoming={isUpcoming}
-              isRestocking={isRestocking}
+              purchaseStatus={purchaseStatus}
               maxQuantityPerOrder={maxQuantityPerOrder}
             />
           </>

@@ -1,11 +1,16 @@
 import { z } from "zod";
 import type { SearchSeo } from "../../lib/catalog/types";
+import type { ProductPurchaseStatus } from "../../lib/catalog/purchase-status";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE, type ToteGiftStyles } from "../../lib/tote-gift";
 import { SWAN_QUEEN_GIFT_CODE } from "../../lib/order-gifts";
 import { parseDescriptionHtml, type DescriptionBlock } from "../../lib/description-html";
 import { readReleaseDate, releaseFields, releaseShape } from "./product-release";
 import { readPurchaseLimit } from "./product-purchase-limit";
-import { readRestocking, restockingField, restockingShape } from "./product-restocking";
+import {
+  readPurchaseStatus,
+  purchaseStatusFields,
+  purchaseStatusShape,
+} from "./product-purchase-status";
 import {
   membershipSchema,
   money,
@@ -28,7 +33,7 @@ export interface ShopifyProductData {
   currency: string;
   variantId: string | null;
   available: boolean;
-  isRestocking?: true;
+  purchaseStatus?: ProductPurchaseStatus;
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
   collectionHandles: string[];
@@ -40,7 +45,7 @@ const productSchema = z.object({
   product: z
     .object({
       ...releaseShape,
-      ...restockingShape,
+      ...purchaseStatusShape,
       id: z.string().min(1),
       tags: z.array(z.string()),
       title: z.string().min(1),
@@ -137,7 +142,7 @@ export async function fetchProductData(
       product(handle:$handle) {
         id tags title description descriptionHtml availableForSale seo { title description }
         ${releaseFields}
-        ${restockingField}
+        ${purchaseStatusFields}
         images(first:10) { nodes { url } }
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
@@ -159,11 +164,12 @@ export async function fetchProductData(
   const variant = p.variants.nodes[0];
   const releaseAt = readReleaseDate(p);
   const maxQuantityPerOrder = readPurchaseLimit(p.tags);
+  const purchaseStatus = readPurchaseStatus(p);
   const toteGift = isToteGift ? toteStyles(p) : undefined;
   const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
-    ...(readRestocking(p) ? { isRestocking: true } : {}),
+    ...(purchaseStatus ? { purchaseStatus } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     ...(p.seo ? { seo: p.seo } : {}),
     ...(toteGift ? { toteGift } : {}),

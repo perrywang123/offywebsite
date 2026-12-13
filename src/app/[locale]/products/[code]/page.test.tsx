@@ -204,18 +204,39 @@ async function renderPdp(locale: "en" | "zh" = "en", code: string = CURRENT.code
   return render(ui);
 }
 
-it("shows the general restocking notice with both desktop and mobile purchase actions", async () => {
+it("shows the Pre-order notice with both desktop and mobile purchase actions", async () => {
   pdpState.product = {
     ...CURRENT,
     shopifyVariantId: "gid://shopify/ProductVariant/123",
-    isRestocking: true,
+    purchaseStatus: { kind: "restocking" },
   };
   await renderPdp();
-  expect(screen.getAllByText("Restocking")).toHaveLength(2);
+  expect(screen.getAllByText("Pre-order")).toHaveLength(2);
   const mobile = within(screen.getByTestId("pdp-buybar"));
   expect(mobile.getByText("May take longer to ship")).toBeVisible();
   expect(mobile.getByRole("button", { name: "Buy Now" })).toBeEnabled();
   expect(screen.getAllByRole("button", { name: "Add to Bag" })).toHaveLength(2);
+});
+
+it("renders the Shopify calendar date in both desktop and mobile purchase areas", async () => {
+  pdpState.product = {
+    ...CURRENT,
+    shopifyVariantId: "gid://shopify/ProductVariant/123",
+    purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" },
+  };
+  await renderPdp();
+  expect(screen.getAllByText("Expected to ship Dec 30, 2026")).toHaveLength(2);
+});
+
+it("shows a sold-out notice in both purchase areas when a product is on hold", async () => {
+  pdpState.product = { ...CURRENT, isAvailable: false, purchaseStatus: { kind: "on-hold" } };
+  await renderPdp();
+  expect(screen.getByRole("heading", { name: CURRENT.name.en, level: 1 })).toBeInTheDocument();
+  expect(screen.getAllByText("Sold out")).toHaveLength(2);
+  expect(screen.getAllByText("No restock planned at this time.")).toHaveLength(2);
+  expect(
+    screen.queryByRole("button", { name: /add to bag|buy now|sold out/i }),
+  ).not.toBeInTheDocument();
 });
 
 describe("PDP · 同系列小图条已移除(诉求 4)", () => {

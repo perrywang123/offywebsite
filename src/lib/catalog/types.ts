@@ -1,5 +1,6 @@
 import type { DescriptionBlock } from "../description-html";
 import type { ToteGiftStyles } from "../tote-gift";
+import type { ProductPurchaseStatus } from "./purchase-status";
 
 export type SeriesSlug =
   "princess-lady" | "outdoor-sporty" | "playful-life" | "limited-christmas-edition";
@@ -65,8 +66,8 @@ export interface Product {
   emotionTags: LocalizedStringList;
   featured: boolean;
   isAvailable: boolean;
-  /** A purchasable product whose Shopify status indicates delayed shipping. */
-  isRestocking?: true;
+  /** Current storefront presentation of the merchant's Shopify purchase status. */
+  purchaseStatus?: ProductPurchaseStatus;
   isUpcoming: boolean;
   /** Planned release for a product with an active purchase gate. Null means unannounced. */
   releaseAt?: string | null;

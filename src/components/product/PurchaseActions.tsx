@@ -2,15 +2,17 @@
 
 import { useTranslations } from "next-intl";
 import { AddToCartButton } from "@/components/cart/AddToCartButton";
+import { useCart } from "@/components/cart/CartProvider";
 import { useCheckoutRedirect } from "@/components/cart/useCheckoutRedirect";
 import { useOptionalMarket } from "@/components/market/MarketProvider";
-import { RestockingNotice } from "./RestockingNotice";
+import type { ProductPurchaseStatus } from "@/lib/catalog/purchase-status";
+import { ProductStatusNotice } from "./ProductStatusNotice";
 
 export interface PurchaseActionsProps {
   code: string;
   isAvailable: boolean;
   isUpcoming: boolean;
-  isRestocking?: true;
+  purchaseStatus?: ProductPurchaseStatus;
   maxQuantityPerOrder?: 1;
 }
 
@@ -19,13 +21,20 @@ export function PurchaseActions({
   code,
   isAvailable,
   isUpcoming,
-  isRestocking,
+  purchaseStatus,
   maxQuantityPerOrder,
 }: PurchaseActionsProps) {
   const t = useTranslations("product");
   const ta = useTranslations("common.actions");
   const market = useOptionalMarket();
   const checkout = useCheckoutRedirect(undefined, "buy-now");
+  const { catalog } = useCart();
+  const onHold =
+    purchaseStatus?.kind === "on-hold" ||
+    catalog[code]?.purchaseStatus?.kind === "on-hold" ||
+    checkout.blocked?.some(({ reason }) => reason === "product_on_hold");
+  if (onHold) return <ProductStatusNotice status={{ kind: "on-hold" }} className="py-1.5" />;
+
   if (isUpcoming) return null;
   const mustRefresh = checkout.destinationChanged || checkout.blocked !== null;
   const buy = () => void checkout.startCheckout([{ code, quantity: 1 }]);
@@ -47,7 +56,9 @@ export function PurchaseActions({
           {t("buyNowFailed")}
         </p>
       ) : null}
-      {isAvailable && isRestocking && <RestockingNotice className="mb-2.5" />}
+      {isAvailable && purchaseStatus && (
+        <ProductStatusNotice status={purchaseStatus} className="mb-2.5" />
+      )}
       <div className="grid grid-cols-2 gap-2.5">
         <AddToCartButton
           code={code}
