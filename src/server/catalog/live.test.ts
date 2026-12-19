@@ -739,4 +739,35 @@ describe("getLiveProductByCode", () => {
     // code(路由/购物车/结算标识符)始终是 handle,不随改名/改 SKU 变化
     expect(product?.code).toBe("ace");
   });
+
+  it("passes Shopify estimatedDelivery through when configured and omits it when absent", async () => {
+    mockedProductData.mockResolvedValue({
+      title: "MINT BREEZE",
+      description: "Mint dress.",
+      descriptionBlocks: [{ text: "Mint dress.", bold: false }],
+      images: ["https://cdn/mint.jpg"],
+      priceCents: 4590,
+      currency: "USD",
+      variantId: "v",
+      available: true,
+      collectionHandles: ["playful-life"],
+      estimatedDelivery: "10–15 calendar days",
+    });
+    const withDelivery = await getLiveProductByCode("mint-breeze", "US");
+    expect(withDelivery?.estimatedDelivery).toBe("10–15 calendar days");
+
+    mockedProductData.mockResolvedValue({
+      title: "SUNDAZE",
+      description: "Sunny look.",
+      descriptionBlocks: [],
+      images: ["https://cdn/glow.jpg"],
+      priceCents: 4590,
+      currency: "USD",
+      variantId: "v",
+      available: true,
+      collectionHandles: ["playful-life"],
+    });
+    const withoutDelivery = await getLiveProductByCode("glow", "US");
+    expect(withoutDelivery?.estimatedDelivery).toBeUndefined();
+  });
 });

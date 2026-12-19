@@ -151,6 +151,7 @@ export const getLiveProductByCode = cache(
       shopifyProductId: data.productId,
       ...(data.collectionIds ? { shopifyCollectionIds: data.collectionIds } : {}),
       ...(data.toteGift ? { toteGift: data.toteGift } : {}),
+      ...(data.estimatedDelivery ? { estimatedDelivery: data.estimatedDelivery } : {}),
       description: { en: data.description, zh: data.description },
       descriptionBlocks: { en: data.descriptionBlocks, zh: data.descriptionBlocks },
       ...(data.seo ? { seo: data.seo } : {}),

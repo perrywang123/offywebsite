@@ -169,8 +169,12 @@
     },
     "gifts": {
       "title": "Gifts with purchase",
-      "threshold": "{minimum, plural, =1 {Buy Any OFFY} other {Buy # OFFYs}}",
-      "terms": "All eligible gifts are automatically included."
+      "threshold": "{minimum, plural, =1 {Buy Any OFFY} other {Buy # OFFYs}}"
+    },
+    "delivery": {
+      "inStock": "In stock",
+      "prefix": "Estimated delivery",
+      "shortPrefix": "Est. delivery"
     },
     "buyerPhotos": {
       "title": "OFFY in the wild",

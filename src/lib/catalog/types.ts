@@ -68,6 +68,8 @@ export interface Product {
   isAvailable: boolean;
   /** Current storefront presentation of the merchant's Shopify purchase status. */
   purchaseStatus?: ProductPurchaseStatus;
+  /** Merchant-configured estimated delivery window from Shopify custom.estimated_delivery. */
+  estimatedDelivery?: string;
   isUpcoming: boolean;
   /** Planned release for a product with an active purchase gate. Null means unannounced. */
   releaseAt?: string | null;

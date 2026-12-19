@@ -42,10 +42,35 @@ it("shows verified gifts under a static heading with the current English copy", 
   expect(gifts.getByText("Buy Any OFFY")).toBeVisible();
   expect(gifts.getByText("Buy 3 OFFYs")).toBeVisible();
   expect(gifts.getByText("Buy 6 OFFYs")).toBeVisible();
-  expect(gifts.getByText("All eligible gifts are automatically included.")).toBeVisible();
+  expect(gifts.queryByText("All eligible gifts are automatically included.")).toBeNull();
   const sticker = gifts.getByRole("link", { name: "Stickers Buy Any OFFY" });
   expect(sticker.closest("details")).toBeNull();
   const photo = within(sticker).getByAltText("");
   expect(photo).toHaveClass("object-cover");
   expect(photo.parentElement).toHaveClass("aspect-[3/4]");
+});
+
+it("shows custom campaign terms when Shopify explicitly provides them", async () => {
+  vi.mocked(fetchProductGiftOffers).mockResolvedValue({
+    terms: "While supplies last.",
+    tiers: [
+      {
+        id: "offy-sticker-sheet",
+        minimum: 1,
+        name: "Stickers",
+        handle: "offy-sticker-sheet",
+        url: "/gift.jpg",
+      },
+    ],
+  });
+
+  render(
+    await ProductGiftOffers({
+      handle: "bunny-hug",
+      country: "US",
+      variantId: "gid://shopify/ProductVariant/1",
+    }),
+  );
+
+  expect(screen.getByText("While supplies last.")).toBeVisible();
 });

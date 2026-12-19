@@ -750,3 +750,125 @@ describe("scheduled product details", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });
+
+describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
+  const IN_STOCK: Product = {
+    ...CURRENT,
+    code: "mint-breeze",
+    slug: "mint-breeze",
+    name: { en: "MINT BREEZE", zh: "MINT BREEZE" },
+    shopifyVariantId: "gid://shopify/ProductVariant/123",
+    isAvailable: true,
+    isUpcoming: false,
+    isQuoteOnly: false,
+  };
+
+  it.each([
+    "* Estimated delivery within 10–15 calendar days of placing your order.",
+    "*Estimated delivery within 10–15 calendar days of placing your order.",
+  ])(
+    "shows the Plan A1 In stock delivery notice once in the decision area and strips %s from description",
+    async (deliveryLine) => {
+      pdpState.product = {
+        ...IN_STOCK,
+        descriptionBlocks: {
+          en: [
+            { text: deliveryLine, bold: false },
+            { text: "Wrapped in a soft open-knit mint dress.", bold: false },
+            {
+              text: "*Outfit is securely attached to OFFY. Glasses come unattached for DIY styling.",
+              bold: false,
+            },
+          ],
+          zh: [],
+        },
+      };
+      const { container } = await renderPdp("en", IN_STOCK.code);
+
+      const notice = container.querySelector("[data-product-delivery]");
+      expect(notice).not.toBeNull();
+      expect(screen.getAllByText("In stock")).toHaveLength(1);
+      expect(within(notice as HTMLElement).getByText("10–15 calendar days")).toBeVisible();
+      expect(within(notice as HTMLElement).getByText("Estimated delivery")).toBeInTheDocument();
+      expect(within(notice as HTMLElement).getByText("Est. delivery")).toBeInTheDocument();
+
+      // Must NOT duplicate in the mobile sticky buy bar
+      const stickyBar = screen.getByTestId("pdp-buybar");
+      expect(within(stickyBar).queryByText("In stock")).toBeNull();
+      expect(within(stickyBar).queryByText("10–15 calendar days")).toBeNull();
+
+      // Standalone delivery paragraph removed; story & styling preserved
+      expect(screen.queryByText(deliveryLine)).toBeNull();
+      expect(screen.getByText("Wrapped in a soft open-knit mint dress.")).toBeVisible();
+      expect(screen.getByText("Securely attached")).toBeVisible();
+      expect(screen.getByText("Unattached for DIY styling")).toBeVisible();
+    },
+  );
+
+  it("prefers Shopify custom.estimated_delivery metafield over description copy and removes duplicate description line", async () => {
+    pdpState.product = {
+      ...IN_STOCK,
+      estimatedDelivery: "7–10 business days",
+      descriptionBlocks: {
+        en: [
+          {
+            text: "* Estimated delivery within 10–15 calendar days of placing your order.",
+            bold: false,
+          },
+          { text: "Wrapped in a soft open-knit mint dress.", bold: false },
+        ],
+        zh: [],
+      },
+    };
+    const { container } = await renderPdp("en", IN_STOCK.code);
+
+    const notice = container.querySelector("[data-product-delivery]") as HTMLElement;
+    expect(notice).not.toBeNull();
+    expect(within(notice).getByText("In stock")).toBeVisible();
+    expect(within(notice).getByText("7–10 business days")).toBeVisible();
+    expect(screen.queryByText(/10–15 calendar days/)).toBeNull();
+    expect(screen.getByText("Wrapped in a soft open-knit mint dress.")).toBeVisible();
+  });
+
+  it("omits the In stock notice on Pre-order, on-hold, sold-out, Coming Soon, quote-only, and missing-variant products", async () => {
+    const deliveryBlock = {
+      text: "* Estimated delivery within 10–15 calendar days of placing your order.",
+      bold: false,
+    };
+    const cases: Array<[string, Partial<Product>]> = [
+      ["Pre-order", { purchaseStatus: { kind: "restocking", expectedShipDate: "2026-12-30" } }],
+      ["on hold", { isAvailable: false, purchaseStatus: { kind: "on-hold" } }],
+      ["sold out", { isAvailable: false }],
+      ["Coming Soon", { isUpcoming: true, isAvailable: false, releaseAt: null }],
+      ["quote-only", { isQuoteOnly: true }],
+      ["no variant", { shopifyVariantId: undefined }],
+    ];
+
+    for (const [label, overrides] of cases) {
+      pdpState.product = {
+        ...IN_STOCK,
+        estimatedDelivery: "10–15 calendar days",
+        descriptionBlocks: { en: [deliveryBlock, { text: "Story copy.", bold: false }], zh: [] },
+        ...overrides,
+      };
+      const { container, unmount } = await renderPdp("en", IN_STOCK.code);
+      expect(container.querySelector("[data-product-delivery]"), label).toBeNull();
+      expect(screen.queryByText("In stock"), label).toBeNull();
+      // Must NOT silently strip Shopify description copy when notice is not rendered
+      expect(screen.getByText(deliveryBlock.text), label).toBeVisible();
+      unmount();
+    }
+  });
+
+  it("preserves mixed delivery paragraphs intact and omits the notice when no clean window exists", async () => {
+    const mixed =
+      "* Estimated delivery within 10–15 calendar days of placing your order. Ships in a collector box.";
+    pdpState.product = {
+      ...IN_STOCK,
+      descriptionBlocks: { en: [{ text: mixed, bold: false }], zh: [] },
+    };
+    const { container } = await renderPdp("en", IN_STOCK.code);
+    expect(container.querySelector("[data-product-delivery]")).toBeNull();
+    expect(screen.getByText(mixed)).toBeVisible();
+  });
+});

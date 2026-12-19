@@ -14,10 +14,12 @@ import {
 } from "@/server/catalog/live";
 import { getProductHandleAlias, merchSeriesName } from "@/lib/catalog";
 import { presentScheduledProductCopy } from "@/lib/catalog/launch-copy";
+import { extractEstimatedDelivery } from "@/lib/catalog/product-delivery";
 import { extractProductStyling } from "@/lib/catalog/product-styling";
 import { env } from "@/lib/env";
 import { pickCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/pricing";
+import { ProductDeliveryNotice } from "@/components/product/ProductDeliveryNotice";
 import { PurchaseActions } from "@/components/product/PurchaseActions";
 import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { MetaProductView } from "@/components/marketing/MetaTracking";
@@ -166,7 +168,16 @@ export default async function ProductDetailPage({
     : description
       ? [{ text: description, bold: false }]
       : [];
-  const { outfit, glasses, description: descriptionParagraphs } = extractProductStyling(blocks);
+  const { outfit, glasses, description: stylingRemaining } = extractProductStyling(blocks);
+  const canShowInStockDelivery =
+    product.isAvailable &&
+    Boolean(product.shopifyVariantId) &&
+    !product.isUpcoming &&
+    !product.purchaseStatus &&
+    !product.isQuoteOnly;
+  const { estimatedDelivery, description: descriptionParagraphs } = canShowInStockDelivery
+    ? extractEstimatedDelivery(stylingRemaining, product.estimatedDelivery)
+    : { estimatedDelivery: undefined, description: stylingRemaining };
   const siblings = relatedProducts.filter((p) => p.code !== product.code);
 
   // 结构化数据(第 2 批 SEO):Product+Offer 用本页渲染的同一份 product
@@ -278,15 +289,27 @@ export default async function ProductDetailPage({
                 serverNow={serverNow}
               />
             ) : (
-              <div className="max-md:hidden">
-                <PurchaseActions
-                  code={product.code}
-                  isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
-                  isUpcoming={false}
-                  purchaseStatus={product.purchaseStatus}
-                  maxQuantityPerOrder={product.maxQuantityPerOrder}
-                />
-              </div>
+              (() => {
+                const actions = (
+                  <div className="max-md:hidden">
+                    <PurchaseActions
+                      code={product.code}
+                      isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
+                      isUpcoming={false}
+                      purchaseStatus={product.purchaseStatus}
+                      maxQuantityPerOrder={product.maxQuantityPerOrder}
+                    />
+                  </div>
+                );
+                return estimatedDelivery ? (
+                  <div className="-mt-2 md:mt-0">
+                    <ProductDeliveryNotice deliveryWindow={estimatedDelivery} className="md:mb-3" />
+                    {actions}
+                  </div>
+                ) : (
+                  actions
+                );
+              })()
             )}
 
             {product.isAvailable && !product.isUpcoming && product.shopifyVariantId && (

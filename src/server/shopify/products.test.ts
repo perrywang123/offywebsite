@@ -118,6 +118,41 @@ describe("fetchProductData", () => {
     },
   );
 
+  it.each([
+    ["10-15 calendar days", "single_line_text_field", "10–15 calendar days"],
+    [
+      " * Estimated delivery within 7-10 business days of placing your order. ",
+      "single_line_text_field",
+      "7–10 business days",
+    ],
+    ["   ", "single_line_text_field", undefined],
+    ["10–15 calendar days", "boolean", undefined],
+    ["2026-12-30", "date", undefined],
+    ["a".repeat(200), "single_line_text_field", undefined],
+  ])(
+    "reads custom.estimated_delivery metafield %j (%s) safely without failing product reads",
+    async (value, type, expected) => {
+      const f = mockFetch({
+        data: {
+          product: {
+            title: "Mint Breeze",
+            availableForSale: true,
+            estimatedDelivery: { type, value },
+            collections: { nodes: [] },
+            images: { nodes: [] },
+            variants: {
+              nodes: [{ id: "v", price: { amount: "45.90", currencyCode: "USD" } }],
+            },
+          },
+        },
+      });
+      const product = await fetchProductData("mint-breeze", f, "US");
+      expect(product?.estimatedDelivery).toBe(expected);
+      const { query } = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body));
+      expect(query).toMatch(/metafield\(namespace:\s*"custom",\s*key:\s*"estimated_delivery"\)/);
+    },
+  );
+
   it("reads the exact per-order limit tag and Shopify product ID", async () => {
     const product = {
       id: "gid://shopify/Product/1",

@@ -169,8 +169,12 @@
     },
     "gifts": {
       "title": "购买赠礼",
-      "threshold": "购买 {minimum} 个 OFFY",
-      "terms": "请将符合条件的商品和对应赠品一同加入购物袋。赠品可用情况及活动叠加规则以 Shopify 结账为准。"
+      "threshold": "购买 {minimum} 个 OFFY"
+    },
+    "delivery": {
+      "inStock": "现货发售",
+      "prefix": "预计送达",
+      "shortPrefix": "预计送达"
     },
     "buyerPhotos": {
       "title": "OFFY 买家秀",

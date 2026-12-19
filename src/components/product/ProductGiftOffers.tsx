@@ -50,7 +50,9 @@ export async function ProductGiftOffers({
           </li>
         ))}
       </ul>
-      <p className="text-ink-muted mt-3 text-xs leading-relaxed">{offers.terms || t("terms")}</p>
+      {offers.terms && (
+        <p className="text-ink-muted mt-3 text-xs leading-relaxed">{offers.terms}</p>
+      )}
     </section>
   );
 }

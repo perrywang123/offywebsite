@@ -11,6 +11,7 @@ import {
   purchaseStatusFields,
   purchaseStatusShape,
 } from "./product-purchase-status";
+import { deliveryFields, deliveryShape, readEstimatedDelivery } from "./product-delivery";
 import {
   membershipSchema,
   money,
@@ -34,6 +35,7 @@ export interface ShopifyProductData {
   variantId: string | null;
   available: boolean;
   purchaseStatus?: ProductPurchaseStatus;
+  estimatedDelivery?: string;
   releaseAt?: string | null;
   maxQuantityPerOrder?: 1;
   collectionHandles: string[];
@@ -46,6 +48,7 @@ const productSchema = z.object({
     .object({
       ...releaseShape,
       ...purchaseStatusShape,
+      ...deliveryShape,
       id: z.string().min(1),
       tags: z.array(z.string()),
       title: z.string().min(1),
@@ -143,6 +146,7 @@ export async function fetchProductData(
         id tags title description descriptionHtml availableForSale seo { title description }
         ${releaseFields}
         ${purchaseStatusFields}
+        ${deliveryFields}
         images(first:10) { nodes { url } }
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
@@ -165,11 +169,13 @@ export async function fetchProductData(
   const releaseAt = readReleaseDate(p);
   const maxQuantityPerOrder = readPurchaseLimit(p.tags);
   const purchaseStatus = readPurchaseStatus(p);
+  const estimatedDelivery = readEstimatedDelivery(p);
   const toteGift = isToteGift ? toteStyles(p) : undefined;
   const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
     ...(purchaseStatus ? { purchaseStatus } : {}),
+    ...(estimatedDelivery ? { estimatedDelivery } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
     ...(p.seo ? { seo: p.seo } : {}),
     ...(toteGift ? { toteGift } : {}),
