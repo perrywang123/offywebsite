@@ -1,3 +1,4 @@
+import { previewOrder } from "@/lib/catalog/series-product-order";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   visible,
@@ -14,6 +15,7 @@ import logo from "../../../../public/assets/brand/is-offy-logo.png";
 
 type Props = {
   data: SeriesCatalog;
+  sorting?: { entry: SeriesEntry; ids: string[]; simulate?: string; focus?: string };
   rows: SeriesRow[];
   siteUrl: string;
   market: (cc: SeriesMarket) => void;
@@ -39,6 +41,7 @@ const statuses = {
 };
 export function Preview({
   data,
+  sorting,
   rows,
   siteUrl,
   market,
@@ -49,6 +52,14 @@ export function Preview({
   wide,
   expand,
 }: Props) {
+  const focus = sorting?.focus;
+  const options = sorting
+    ? [
+        [url(sorting.entry), "本系列"],
+        ["/products", "All Products"],
+        ["/", "首页圆图"],
+      ]
+    : panels;
   const [desktop, setDesktop] = useState(false);
   const [menu, setMenu] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -77,7 +88,15 @@ export function Preview({
     if (active)
       active.parentElement!.scrollLeft =
         active.offsetLeft - (active.parentElement!.clientWidth - active.offsetWidth) / 2;
-  }, [path, wide, mode, zoom]);
+    if (focus) {
+      const target = viewport.querySelector<HTMLElement>(".tracked, .pdp + h3");
+      if (target)
+        viewport.scrollTop +=
+          target.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top -
+          (desktop ? 136 * zoom : 118);
+    }
+  }, [path, wide, mode, desktop, zoom, focus, sorting?.ids, sorting?.simulate, data.market]);
   function close() {
     setDesktop(false);
     expand(false);
@@ -85,7 +104,9 @@ export function Preview({
   }
   const list = visible(rows, data.pool);
   const selected = data.pool.find((c) => url(c) === path && rows.some((r) => r.id === c.id));
-  const product = data.products.find((p) => "/products/" + p.handle === path);
+  const [pathname, query] = path.split("?");
+  const sourceSlug = new URLSearchParams(query).get("series");
+  const product = data.products.find((p) => "/products/" + p.handle === pathname);
   function navigate(to: string) {
     setMenu(false);
     go(to);
@@ -169,12 +190,12 @@ export function Preview({
       </div>
     );
   }
-  function grid(items: PreviewProduct[]) {
+  function grid(items: PreviewProduct[], source?: SeriesEntry) {
     return items.length ? (
       <div className="goods">
         {items.map((p) =>
           link(
-            "/products/" + p.handle,
+            "/products/" + p.handle + (source ? "?series=" + encodeURIComponent(source.slug) : ""),
             <>
               <div className="media">
                 <Photo src={p.photo} siteUrl={siteUrl} width={560} />
@@ -183,6 +204,7 @@ export function Preview({
               <span>{p.price}</span>
               {statuses[p.status] && <small>{statuses[p.status]}</small>}
             </>,
+            focus && p.id === focus ? "tracked" : "",
           ),
         )}
       </div>
@@ -190,9 +212,11 @@ export function Preview({
       <div className="empty">No looks available in this market.</div>
     );
   }
-  const byCode = new Map(data.products.map((p) => [p.handle, p]));
   function members(c: SeriesEntry) {
-    return c.items.flatMap((h) => byCode.get(h) ?? []);
+    const current = sorting?.entry.id === c.id;
+    const ids =
+      current && mode === "draft" ? sorting.ids : current && mode === "base" ? [] : undefined;
+    return previewOrder(data, c, ids, current && mode === "draft" ? sorting.simulate : undefined);
   }
   function content() {
     if (selected)
@@ -202,22 +226,33 @@ export function Preview({
           {hero(selected, true)}
           <div className="sf-wrap">
             <small>{selected.items.length} Looks</small>
-            {grid(members(selected))}
+            {grid(members(selected), selected)}
           </div>
         </>
       );
     if (product) {
+      const source = data.pool.find(
+        (c) =>
+          c.slug === sourceSlug &&
+          rows.some((r) => r.id === c.id) &&
+          c.items.includes(product.handle),
+      );
       const primary =
+        source ??
         data.pool.find((c) => c.core && c.slug === product.series) ??
         list.find((c) => !c.core && c.items.includes(product.handle));
-      const group = product.merch
-        ? product.status === "soon"
+      const ordered =
+        primary && (!product.merch || source || data.orders?.[primary.id]?.live.length);
+      const group =
+        product.merch && product.status === "soon"
           ? []
-          : data.products.filter((p) => p.merch)
-        : primary
-          ? members(primary)
-          : [];
-      const related = group.filter((p) => p !== product);
+          : ordered
+            ? members(primary)
+            : product.merch
+              ? data.products.filter((p) => p.merch)
+              : [];
+      const related = group.filter((p) => p.handle !== product.handle);
+      const current = group.find((p) => p.handle === product.handle) ?? product;
       return (
         <div className="sf-wrap">
           <div className="crumbs">
@@ -231,13 +266,13 @@ export function Preview({
               <p>
                 {product.price} · {product.currency}
               </p>
-              <b>{statuses[product.status]}</b>
+              <b>{statuses[current.status]}</b>
             </div>
           </div>
           {related.length > 0 && (
             <>
               <h3>More from this series</h3>
-              {grid(related)}
+              {grid(related, source)}
             </>
           )}
         </div>
@@ -271,6 +306,7 @@ export function Preview({
                     <Photo src={p.photo} siteUrl={siteUrl} width={156} />
                     <span>{p.title}</span>
                   </>,
+                  focus && p.id === focus ? "tracked" : "",
                 ),
               )}
           </div>
@@ -332,7 +368,7 @@ export function Preview({
       </div>
       <div className="previewbar">
         <nav>
-          {panels.map(([v, n]) => (
+          {options.map(([v, n]) => (
             <button
               key={v}
               aria-pressed={path === v || (v === "/collections" && !!selected)}
@@ -352,6 +388,7 @@ export function Preview({
         >
           <option value="draft">当前草稿</option>
           <option value="live">已发布版本</option>
+          {sorting && <option value="base">默认顺序</option>}
         </select>
       </div>
       <div className="canvas">

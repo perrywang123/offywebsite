@@ -1,3 +1,4 @@
+import type { OrderVersion } from "./series-product-order";
 import { seriesList, seriesMap } from "./series";
 import { markets, type PriorityItem } from "./product-priority";
 import type { Product, Series } from "./types";
@@ -26,12 +27,13 @@ export const seriesMarkets = {
 export type SeriesMarket = keyof typeof seriesMarkets;
 export type PreviewProduct = Pick<
   PriorityItem,
-  "handle" | "title" | "photo" | "price" | "currency" | "merch" | "status"
+  "id" | "handle" | "title" | "photo" | "price" | "currency" | "merch" | "status"
 > & { series: string };
 export type SeriesCatalog = SeriesVersion & {
   market: SeriesMarket;
   pool: SeriesEntry[];
   products: PreviewProduct[];
+  orders: Record<string, OrderVersion>;
 };
 
 const editorial: Record<string, string> = {

@@ -100,6 +100,8 @@ const errorLabels: Record<string, string> = {
   order_unavailable_or_scope: "订单读取失败，请检查订单权限（超过60天需历史权限）",
   cooperation_not_eligible: "合作已暂停或到期，不能发码",
   operation_failed: "操作未完成，请核对状态后重试",
+  series_order_changed: "此系列的商品顺序已更新，请载入最新版本后重新调整。",
+  series_order_invalid: "系列或商品范围已变化，请重新读取 Shopify 并核对。",
   series_changed: "其他窗口已发布新的系列配置，请重新载入后调整。",
   series_unavailable: "暂时无法读取 Shopify 系列，请重试。",
   series_invalid: "Shopify 集合已变化，请重新读取并核对系列。",

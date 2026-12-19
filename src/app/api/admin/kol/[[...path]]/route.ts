@@ -1,3 +1,4 @@
+import { publishOrder } from "@/server/series-navigation/product-order";
 import { readSeriesCatalog } from "@/server/series-navigation/preview";
 import { publishSeries } from "@/server/series-navigation/store";
 import { collabsGet, collabsPost } from "@/server/collabs/admin";
@@ -147,6 +148,8 @@ export async function POST(request: Request, context: Context) {
       return response;
     }
     const admin = requireAdmin(db, request.headers);
+    if (path.length === 2 && path[0] === "series" && path[1] === "products")
+      return json(await publishOrder(db, await request.json(), admin.id));
     if (path[0] === "series" && path.length === 1)
       return json(await publishSeries(db, await request.json(), admin.id));
     if (path[0] === "product-priority" && path.length === 1)

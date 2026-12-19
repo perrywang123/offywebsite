@@ -7,9 +7,11 @@ export async function ProductGrid({
   products,
   locale,
   density = "catalog",
+  series,
 }: {
   products: Product[];
   locale: string;
+  series?: string;
   density?: "catalog" | "series";
 }) {
   if (products.length === 0) {
@@ -31,7 +33,7 @@ export async function ProductGrid({
     <div className={gridCls}>
       {products.map((product, i) => (
         <Reveal key={product.code} delay={Math.min(i, 5) * 60}>
-          <ProductCard product={product} locale={locale} sizes={sizes} />
+          <ProductCard product={product} locale={locale} sizes={sizes} series={series} />
         </Reveal>
       ))}
     </div>

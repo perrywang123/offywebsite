@@ -1,3 +1,6 @@
+import { publishedOrder } from "@/server/series-navigation/product-order";
+import { arrangeSeries } from "@/lib/catalog/series-product-order";
+import { priorityFacts } from "@/lib/catalog/product-priority";
 import { seriesForProduct } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { pageMetadata, productSearchCopy } from "@/lib/seo/metadata";
@@ -74,7 +77,7 @@ export default async function ProductDetailPage({
   searchParams,
 }: {
   params: Promise<{ locale: string; code: string }>;
-  searchParams?: Promise<{ variant?: string | string[] }>;
+  searchParams?: Promise<{ variant?: string | string[]; series?: string | string[] }>;
 }) {
   const { locale, code } = await params;
   // Shopify 改过 handle 的商品:旧 URL 发 308 到当前地址,而不是 404
@@ -144,11 +147,30 @@ export default async function ProductDetailPage({
 
   const t = await getTranslations("product");
   const tCommon = await getTranslations("common");
-  const [seriesList, relatedProducts] = await Promise.all([
-    getLiveSeriesList().catch(() => []),
-    previewWithoutSeries ? [] : getLiveProductsBySeries(product.series, country).catch(() => []),
-  ]);
-  const liveSeries = seriesForProduct(product, seriesList);
+  // A collection hint can only select a registered, verified membership. It never changes
+  // the canonical product, market, commercial classification or purchase actions.
+  const hint = (await searchParams)?.series;
+  const seriesList = await getLiveSeriesList(true).catch(() => []);
+  const source = seriesList.find(
+    (s) =>
+      s.slug === hint &&
+      s.shopifyCollectionId &&
+      product.shopifyCollectionIds?.includes(s.shopifyCollectionId),
+  );
+  const primary = seriesForProduct(
+    product,
+    seriesList.filter((s) => !s.hidden),
+  );
+  const group = source ?? primary ?? seriesList.find((s) => s.slug === product.series);
+  const liveSeries = group?.hidden ? undefined : group;
+  const order = publishedOrder(group?.shopifyCollectionId);
+  const useGroup = group && (product.series !== "merch" || source || order.length > 0);
+  const relatedProducts = previewWithoutSeries
+    ? []
+    : await getLiveProductsBySeries(useGroup ? group.slug : product.series, country).catch(
+        () => [],
+      );
+  const suffix = source ? "?series=" + encodeURIComponent(source.slug) : "";
   // 周边可以关联手动启用的系列。没有可见入口时只保留周边文字。
   const seriesName =
     liveSeries?.name ??
@@ -177,7 +199,9 @@ export default async function ProductDetailPage({
   const { estimatedDelivery, description: descriptionParagraphs } = canShowInStockDelivery
     ? extractEstimatedDelivery(stylingRemaining, product.estimatedDelivery)
     : { estimatedDelivery: undefined, description: stylingRemaining };
-  const siblings = relatedProducts.filter((p) => p.code !== product.code);
+  const siblings = (
+    useGroup ? arrangeSeries(relatedProducts, order, priorityFacts) : relatedProducts
+  ).filter((p) => p.code !== product.code);
 
   // 结构化数据(第 2 批 SEO):Product+Offer 用本页渲染的同一份 product
   // (含访客市场币种),面包屑的每一级都走 publicPath + SITE_URL.
@@ -371,7 +395,11 @@ export default async function ProductDetailPage({
               (方案 #16);sizes 也要跟着改,否则按 33vw 过采。 */}
             <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 md:grid-cols-6">
               {siblings.map((sibling) => (
-                <Link key={sibling.code} href={`/products/${sibling.code}`} className="group">
+                <Link
+                  key={sibling.code}
+                  href={`/products/${sibling.code}${suffix}`}
+                  className="group"
+                >
                   <div className="rounded-soft bg-paper relative aspect-[3/4] overflow-hidden">
                     {sibling.images[0] && (
                       <Image

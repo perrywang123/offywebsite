@@ -10,6 +10,13 @@ export const seriesNavigation = sqliteTable("series_navigation", {
   previous: text("previous", { mode: "json" }).$type<SeriesRow[]>(),
 });
 
+export const seriesProductOrder = sqliteTable("series_product_order", {
+  collectionId: text("collection_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  live: text("live", { mode: "json" }).$type<string[]>().notNull(),
+  previous: text("previous", { mode: "json" }).$type<string[]>(),
+});
+
 export const productPriority = sqliteTable("product_priority", {
   id: integer("id").primaryKey(),
   revision: integer("revision").notNull(),

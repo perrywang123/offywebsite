@@ -1,3 +1,4 @@
+import { loadOrders } from "./product-order";
 import { z } from "zod";
 import {
   seriesMarkets,
@@ -38,6 +39,7 @@ export async function readSeriesCatalog(db: Db, country: string | null): Promise
     toLiveProduct(byHandle.get(h)!, seriesList[order.get(h) ?? -1]?.slug ?? "merch", i * 10),
   );
   const products = prioritize(sorted, loadPriority(db).live).map((p) => ({
+    id: priorityFacts(p).id,
     handle: p.code,
     title: p.name.en,
     photo: p.images[0] ?? null,
@@ -52,6 +54,7 @@ export async function readSeriesCatalog(db: Db, country: string | null): Promise
     market,
     pool,
     products,
+    orders: loadOrders(db),
     revision,
     live: reconcile(live, pool),
     previous: previous && reconcile(previous, pool),

@@ -872,3 +872,41 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
     expect(screen.getByText(mixed)).toBeVisible();
   });
 });
+
+vi.mock("@/server/series-navigation/product-order", () => ({
+  publishedOrder: (id: string) => (id === "gid://shopify/Collection/9" ? ["3", "1"] : []),
+}));
+it("uses a verified source collection for overlapping products and excludes the current member", async () => {
+  const gid = "gid://shopify/Collection/9";
+  SERIES.push({ ...SERIES[0], slug: "winter", shopifyCollectionId: gid });
+  try {
+    pdpState.product = { ...CURRENT, shopifyCollectionIds: [gid] };
+    pdpState.siblings = [1, 2, 3].map((n) => ({
+      ...CURRENT,
+      code: String(n),
+      shopifyProductId: "gid://shopify/Product/" + n,
+    }));
+    pdpState.siblings.push(CURRENT);
+    const { container } = render(
+      await ProductDetailPage({
+        params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+        searchParams: Promise.resolve({ series: "winter" }),
+      }),
+    );
+    expect(pdpState.requestedSeries).toEqual(["winter"]);
+    expect(
+      [...container.querySelectorAll("section.mt-10 a[href^='/products/']")].map((a) =>
+        a.getAttribute("href"),
+      ),
+    ).toEqual(["3", "1", "2"].map((n) => "/products/" + n + "?series=winter"));
+  } finally {
+    SERIES.pop();
+  }
+});
+it("ignores unrelated collection hints", async () => {
+  await ProductDetailPage({
+    params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+    searchParams: Promise.resolve({ series: "featured" }),
+  });
+  expect(pdpState.requestedSeries).toEqual(["playful-life"]);
+});

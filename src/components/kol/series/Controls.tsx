@@ -131,102 +131,35 @@ type ListProps = {
   rows: SeriesRow[];
   edit: (next: SeriesRow[]) => void;
   preview: (slug: string) => void;
+  sortProducts: (collectionId: string) => void;
   siteUrl: string;
   live: SeriesRow[];
   notify: (message: string) => void;
 };
-export function OrderRows({ pool, rows, edit, preview, siteUrl, live, notify }: ListProps) {
-  const list = useRef<HTMLOListElement>(null);
-  const drag = useRef<{ id: string; pointer: number; start: number; index: number } | null>(null);
-  const [target, mark] = useState<number | null>(null);
-  function start(e: PointerEvent<HTMLButtonElement>, id: string, index: number) {
-    if (e.button !== 0 || drag.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id, pointer: e.pointerId, start: e.clientY, index };
-  }
-  function track(e: PointerEvent<HTMLButtonElement>) {
-    const d = drag.current;
-    if (!d || e.pointerId !== d.pointer || (Math.abs(e.clientY - d.start) < 4 && target === null))
-      return;
-    const nodes = Array.from(list.current!.children);
-    const index = nodes.findIndex((node) => node.getBoundingClientRect().bottom > e.clientY);
-    mark(index === -1 ? nodes.length - 1 : index);
-    if (e.clientY < 80 || e.clientY > innerHeight - 60)
-      window.scrollBy(0, e.clientY < 80 ? -12 : 12);
-  }
-  function cancel() {
-    drag.current = null;
-    mark(null);
-  }
-  function drop(e: PointerEvent<HTMLButtonElement>) {
-    const d = drag.current;
-    if (d && d.pointer === e.pointerId && target !== null) edit(move(rows, d.id, target + 1));
-    cancel();
-  }
+export function OrderRows({
+  pool,
+  rows,
+  edit,
+  preview,
+  sortProducts,
+  siteUrl,
+  live,
+  notify,
+}: ListProps) {
+  const { list, placement, controls } = useOrdering(
+    rows.length,
+    (id, n) => edit(move(rows, id, n)),
+    notify,
+  );
   return (
     <ol className="rows" ref={list} aria-label="系列排序">
       {rows.map(({ id, visible }, i) => {
         const c = pool.find((c) => c.id === id)!;
         const rank = i + 1;
         const reorder = (n: number) => edit(move(rows, id, n));
-        const dragging = target !== null && drag.current?.id === id;
-        const insertion =
-          target === i && !dragging ? (drag.current!.index < i ? "after" : "before") : "";
         return (
-          <li
-            key={id}
-            className={`entry ${visible ? "" : "off"} ${dragging ? "moving" : ""} ${insertion}`}
-          >
-            <button
-              className="handle"
-              aria-label={`拖动 ${c.name} 排序`}
-              title="拖动排序，或使用上下方向键"
-              onPointerDown={(e) => start(e, id, i)}
-              onPointerMove={track}
-              onPointerUp={drop}
-              onPointerCancel={cancel}
-              onLostPointerCapture={cancel}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  cancel();
-                  return;
-                }
-                const n = (
-                  { ArrowUp: rank - 1, ArrowDown: rank + 1, Home: 1, End: rows.length } as Record<
-                    string,
-                    number
-                  >
-                )[e.key];
-                if (n !== undefined) {
-                  e.preventDefault();
-                  reorder(n);
-                }
-              }}
-            >
-              <Icon name="grip" size={18} />
-            </button>
-            <input
-              className="rank"
-              key={rank}
-              inputMode="numeric"
-              maxLength={3}
-              aria-label={c.name + " 排名"}
-              defaultValue={two(rank)}
-              onFocus={(e) => e.target.select()}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") e.currentTarget.value = two(rank);
-                if (["Enter", "Escape"].includes(e.key)) e.currentTarget.blur();
-              }}
-              onBlur={(e) => {
-                const n = Number(e.target.value);
-                e.target.value = two(rank);
-                if (!Number.isInteger(n) || n < 1 || n > rows.length) {
-                  notify("请输入 1 到 " + rows.length + " 之间的名次");
-                  return;
-                }
-                reorder(n);
-              }}
-            />
+          <li key={id} className={`entry ${visible ? "" : "off"} ${placement(id, i)}`}>
+            {controls(id, c.name, i)}
             <Photo src={c.cover} className="cover" siteUrl={siteUrl} />
             <div className="who">
               <strong>{c.name}</strong>
@@ -235,6 +168,15 @@ export function OrderRows({ pool, rows, edit, preview, siteUrl, live, notify }: 
                 <button className="inline" onClick={() => preview(c.slug)}>
                   查看系列 <Icon name="view" size={13} />
                 </button>
+                {live.some((r) => r.id === id) && (
+                  <button
+                    className="sortProducts inline"
+                    aria-label={c.name + " 商品排序"}
+                    onClick={() => sortProducts(id)}
+                  >
+                    商品排序 <Icon name="arrow" size={13} />
+                  </button>
+                )}
                 {!visible && <em>已隐藏</em>}
               </span>
             </div>
@@ -276,4 +218,106 @@ export function OrderRows({ pool, rows, edit, preview, siteUrl, live, notify }: 
       })}
     </ol>
   );
+}
+
+export function useOrdering(
+  count: number,
+  onMove: (id: string, rank: number) => void,
+  notify: (text: string) => void,
+) {
+  const list = useRef<HTMLOListElement>(null);
+  const drag = useRef<{ id: string; pointer: number; start: number; index: number } | null>(null);
+  const [target, mark] = useState<number | null>(null);
+  function start(e: PointerEvent<HTMLButtonElement>, id: string, index: number) {
+    if (e.button !== 0 || drag.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id, pointer: e.pointerId, start: e.clientY, index };
+  }
+  function track(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointer || (Math.abs(e.clientY - d.start) < 4 && target === null))
+      return;
+    const nodes = Array.from(list.current!.children);
+    const index = nodes.findIndex((node) => node.getBoundingClientRect().bottom > e.clientY);
+    mark(index === -1 ? nodes.length - 1 : index);
+    if (e.clientY < 80 || e.clientY > innerHeight - 60)
+      window.scrollBy(0, e.clientY < 80 ? -12 : 12);
+  }
+  function cancel() {
+    drag.current = null;
+    mark(null);
+  }
+  function drop(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (d && d.pointer === e.pointerId && target !== null) onMove(d.id, target + 1);
+    cancel();
+  }
+
+  function placement(id: string, i: number) {
+    const dragging = target !== null && drag.current?.id === id;
+    const insertion =
+      target === i && !dragging ? (drag.current!.index < i ? "after" : "before") : "";
+
+    return dragging ? "moving" : insertion;
+  }
+  function controls(id: string, name: string, i: number, product = false, filtered = false) {
+    const rank = i + 1;
+    const reorder = (n: number) => onMove(id, n);
+    return (
+      <>
+        <button
+          className="handle"
+          disabled={filtered}
+          aria-label={`拖动 ${name} 排序`}
+          title="拖动排序，或使用上下方向键"
+          onPointerDown={(e) => start(e, id, i)}
+          onPointerMove={track}
+          onPointerUp={drop}
+          onPointerCancel={cancel}
+          onLostPointerCapture={cancel}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              cancel();
+              return;
+            }
+            const n = (
+              { ArrowUp: rank - 1, ArrowDown: rank + 1, Home: 1, End: count } as Record<
+                string,
+                number
+              >
+            )[e.key];
+            if (n !== undefined) {
+              e.preventDefault();
+              reorder(n);
+            }
+          }}
+        >
+          <Icon name="grip" size={18} />
+        </button>
+        <input
+          className="rank"
+          key={rank}
+          inputMode="numeric"
+          maxLength={3}
+          aria-label={name + (product ? " 名次" : " 排名")}
+          defaultValue={two(rank)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") e.currentTarget.value = two(rank);
+            if (["Enter", "Escape"].includes(e.key)) e.currentTarget.blur();
+          }}
+          onBlur={(e) => {
+            const n = Number(e.target.value);
+            e.target.value = two(rank);
+            if (!Number.isInteger(n) || n < 1 || n > count) {
+              notify("请输入 1 到 " + count + " 之间的名次");
+              return;
+            }
+            reorder(n);
+          }}
+        />
+      </>
+    );
+  }
+  return { list, placement, controls };
 }

@@ -36,6 +36,7 @@ afterEach(() => {
   HTMLDialogElement.prototype.close = close;
   HTMLDialogElement.prototype.showModal = showModal;
   sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 function mount(request: (path: string, body?: unknown, signal?: AbortSignal) => Promise<unknown>) {
@@ -142,8 +143,148 @@ it("previews collection detail art separately and does not turn navigation into 
     "http://localhost/assets/hero/hero-02.jpg",
   );
   fireEvent.click(preview.getByText("Tote"));
+  expect(preview.queryByText("Sticker")).not.toBeInTheDocument();
+  fireEvent.click(preview.getByText("商品分类"));
+  fireEvent.click(preview.getByText("Tote"));
   expect(preview.getByText("Sticker")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("switch", { name: "展示 Bags" }));
   expect(preview.queryByText("Bags")).not.toBeInTheDocument();
   expect(preview.getByText("Sticker")).toBeInTheDocument();
+});
+it("ranks members separately, compares actual global positions, simulates and confirms one collection only", async () => {
+  const products = ["Mint", "Bunny", "Sold"].map((title, i) => ({
+    id: String(i + 1),
+    title,
+    handle: title.toLowerCase(),
+    series: "princess",
+    price: "$30",
+    status: i === 2 ? "hold" : "sale",
+    merch: false,
+  }));
+  const data = {
+    ...initial,
+    products,
+    orders: {},
+    pool: [{ ...pool[0], items: ["bunny", "sold", "mint"] }, pool[1]],
+  };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(data)
+    .mockResolvedValueOnce({ revision: 1, live: ["1", "2", "3"], previous: [] });
+  mount(request);
+  fireEvent.click(await screen.findByRole("button", { name: "Princess 商品排序" }));
+  const preview = within(screen.getByRole("region", { name: "前台预览" }));
+  const names = () => preview.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+  expect(names()).toEqual(["Bunny", "Mint", "Sold"]);
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索商品" }), {
+    target: { value: "mint" },
+  });
+  expect(screen.getByRole("button", { name: /^本系列\s*02$/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /^All Products\s*01$/ })).toBeEnabled();
+  fireEvent.click(screen.getByLabelText("置顶 Mint"));
+  expect(names()).toEqual(["Mint", "Bunny", "Sold"]);
+  fireEvent.click(screen.getByText("模拟售罄"));
+  expect(names()).toEqual(["Bunny", "Mint", "Sold"]);
+  fireEvent.click(preview.getByRole("button", { name: "All Products" }));
+  expect(names()).toEqual(["Mint", "Bunny", "Sold"]);
+  fireEvent.click(preview.getByRole("button", { name: "首页圆图" }));
+  expect(
+    preview
+      .getAllByRole("link")
+      .filter((a) => a.closest(".roster"))
+      .map((a) => a.querySelector("span:last-child")?.textContent),
+  ).toEqual(["Mint", "Bunny", "Sold"]);
+  fireEvent.click(screen.getByRole("button", { name: "保存并发布" }));
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("确认发布"));
+  await waitFor(() =>
+    expect(request).toHaveBeenLastCalledWith("series/products", {
+      collectionId: "1",
+      revision: 0,
+      market: "US",
+      ids: ["1", "2", "3"],
+      sources: { "1": "US", "2": "US", "3": "US" },
+    }),
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "保存并发布" })).toBeDisabled());
+  expect(names()).toEqual(["Mint", "Bunny", "Sold"]);
+});
+
+it("recovers the latest order after another publisher wins without discarding navigation edits", async () => {
+  const data = {
+    ...initial,
+    orders: {},
+    pool: [{ ...pool[0], items: ["a", "b"] }, pool[1]],
+    products: ["a", "b"].map((handle, i) => ({
+      id: String(i + 1),
+      handle,
+      title: handle,
+      series: "princess",
+      status: "sale",
+    })),
+  };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(data)
+    .mockRejectedValueOnce(Object.assign(Error("版本冲突"), { status: 409 }))
+    .mockResolvedValueOnce({
+      ...data,
+      orders: { "1": { revision: 1, live: ["2", "1"], previous: [] } },
+    });
+  mount(request);
+  fireEvent.click(await screen.findByRole("switch", { name: "展示 Holiday" }));
+  fireEvent.click(screen.getByLabelText("Princess 商品排序"));
+  fireEvent.click(screen.getByLabelText("置顶 b"));
+  fireEvent.click(screen.getByText("保存并发布"));
+  fireEvent.click(screen.getByText("确认发布"));
+  fireEvent.click(await screen.findByText("载入最新版本"));
+  fireEvent.click(screen.getByText("确认"));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  expect(await screen.findByText("已发布")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("置顶 b")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "系列管理" }));
+  expect(screen.getByRole("switch", { name: "展示 Holiday" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+});
+
+it("carries the draft across markets, preserves local-only positions and restores defaults without publishing", async () => {
+  const data = (market: string, items: string[]) => ({
+    ...initial,
+    market,
+    orders: { "1": { revision: 2, live: ["1", "2", "3"], previous: ["3", "1", "2"] } },
+    pool: [{ ...pool[0], items }, pool[1]],
+    products: items.map((id) => ({
+      id,
+      title: "item " + id,
+      handle: id,
+      series: "princess",
+      status: "sale",
+    })),
+  });
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(data("US", ["1", "2", "3"]))
+    .mockResolvedValueOnce(data("TH", ["1", "3"]))
+    .mockResolvedValueOnce(data("US", ["1", "2", "3"]));
+  mount(request);
+  fireEvent.click(await screen.findByLabelText("Princess 商品排序"));
+  fireEvent.change(screen.getByLabelText("预览市场"), { target: { value: "TH" } });
+  await waitFor(() => expect(screen.queryByLabelText("item 2 名次")).not.toBeInTheDocument());
+  fireEvent.click(screen.getByLabelText("置顶 item 3"));
+  fireEvent.change(screen.getByLabelText("预览市场"), { target: { value: "US" } });
+  expect(await screen.findByLabelText("item 2 名次")).toHaveValue("02");
+  expect(screen.getByLabelText("item 3 名次")).toHaveValue("01");
+  fireEvent.change(screen.getByLabelText("选择系列"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("选择系列"), { target: { value: "1" } });
+  expect(screen.getByLabelText("item 3 名次")).toHaveValue("01");
+  fireEvent.click(screen.getByLabelText("更多操作"));
+  fireEvent.click(screen.getByText("恢复 Shopify 顺序"));
+  fireEvent.click(screen.getByText("确认"));
+  expect(screen.getByLabelText("item 1 名次")).toHaveValue("01");
+  fireEvent.click(screen.getByLabelText("撤销上一步"));
+  expect(screen.getByLabelText("item 3 名次")).toHaveValue("01");
+  expect(request).toHaveBeenCalledTimes(3);
 });

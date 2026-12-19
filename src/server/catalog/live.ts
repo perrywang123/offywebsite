@@ -82,7 +82,8 @@ const managedSeries = cache(async (): Promise<Series[]> => {
       tagline: (core ? seriesMap[slug].tagline : undefined) ?? { en: description, zh: description },
       heroImage,
       ...(collection.seo ? { seo: collection.seo } : {}),
-      ...(!core ? { shopifyCollectionId: collection.id, shopifyHandle: collection.handle } : {}),
+      shopifyCollectionId: collection.id,
+      ...(!core ? { shopifyHandle: collection.handle } : {}),
       ...(!row.visible ? { hidden: true } : {}),
     };
   });

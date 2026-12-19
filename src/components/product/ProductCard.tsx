@@ -10,8 +10,10 @@ export function ProductCard({
   locale,
   sizes = "(max-width: 768px) 50vw, 33vw",
   caption = "name",
+  series,
 }: {
   product: Product;
+  series?: string;
   locale: string;
   sizes?: string;
   /** name: 显示产品名(默认);code: 按设计稿显示款号(首页曝光造型卡)。 */
@@ -20,6 +22,8 @@ export function ProductCard({
   // 保持无 hook(可被 Server Component 直接渲染,如 page.tsx / ProductGrid.tsx):
   // 这两处是已登记在双语对象里的短文案,不经过 next-intl 的 t(),
   // 但值本身与 messages.json 的 home.revealing / home.newsBadge 保持一致维护。
+  const href =
+    "/products/" + product.code + (series ? "?series=" + encodeURIComponent(series) : "");
   const localizedName = locale === "zh" ? product.name.zh : product.name.en;
   // caption="code" 场景(如首页"区域限定"/"产品汇总"圆形名册)展示的是给人看的
   // 商品编码:优先取 Shopify 实时 SKU(skuCode),未设置时回退 code(= handle)。
@@ -117,10 +121,7 @@ export function ProductCard({
         // 售罄不提供图片区跳转(方案:移除跳转);下方名称链接仍可进详情页看规格
         <div className="bg-cream-deep relative block aspect-[4/5] overflow-hidden">{media}</div>
       ) : (
-        <Link
-          href={`/products/${product.code}`}
-          className="bg-cream-deep relative block aspect-[4/5] overflow-hidden"
-        >
+        <Link href={href} className="bg-cream-deep relative block aspect-[4/5] overflow-hidden">
           {media}
         </Link>
       )}
@@ -130,7 +131,7 @@ export function ProductCard({
           33 个英文名里 22 个显示不全(方案 #5/#19/#24/#31)。价格是决策信息,
           不为名称让路,所以让名称独占整行、价格落到第二行;sm 起恢复原样。 */}
       <div className="flex flex-col items-start gap-1 pt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-        <Link href={`/products/${product.code}`} className="tap-target--quiet min-w-0">
+        <Link href={href} className="tap-target--quiet min-w-0">
           {/* 窄屏两行完整显示(不再是 truncate 到 80px),sm 起恢复单行截断 */}
           <h3 className="text-ink text-sm leading-snug font-medium max-sm:line-clamp-2 sm:truncate md:text-base">
             {name}

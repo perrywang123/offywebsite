@@ -94,7 +94,7 @@ export interface Product {
 export interface Series {
   seo?: SearchSeo;
   slug: string;
-  /** Dynamic collection route only. Product classification remains independent. */
+  /** Stable Shopify identity for display settings. Product classification remains independent. */
   shopifyCollectionId?: string;
   shopifyHandle?: string;
   hidden?: boolean;

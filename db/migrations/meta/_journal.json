@@ -141,6 +141,13 @@
       "when": 1797667200000,
       "tag": "0019_series_navigation",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797681600000,
+      "tag": "0020_series_product_order",
+      "breakpoints": true
     }
   ]
 }

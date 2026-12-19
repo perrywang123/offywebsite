@@ -12,6 +12,7 @@ import { env } from "@/lib/env";
  */
 const mockState = vi.hoisted(() => ({
   hideStreetwear: false,
+  showMembers: false,
   liveName: null as string | null,
   seoTitle: null as string | null,
 }));
@@ -53,6 +54,7 @@ vi.mock("@/server/catalog/live", async () => {
         .filter((s) => includeHidden || !mockState.hideStreetwear || s.slug !== "outdoor-sporty")
         .map((s) => ({
           ...s,
+          shopifyCollectionId: "gid://shopify/Collection/77",
           hidden: mockState.hideStreetwear && s.slug === "outdoor-sporty",
           seo: { title: mockState.seoTitle },
           name: {
@@ -65,7 +67,14 @@ vi.mock("@/server/catalog/live", async () => {
             zh: "Shopify test collection",
           },
         })),
-    getLiveProductsBySeries: async () => [],
+    getLiveProductsBySeries: async () =>
+      mockState.showMembers
+        ? [1, 2, 3].map((n) => ({
+            code: String(n),
+            isAvailable: n !== 2,
+            shopifyProductId: "gid://shopify/Product/" + n,
+          }))
+        : [],
   };
 });
 
@@ -80,7 +89,9 @@ vi.mock("@/i18n/navigation", () => ({
 // 系列页正文的 ProductGrid 是 async server component,React 的测试渲染器不接受
 // async 客户端组件;本测试只关心 breadcrumb script,用空网格替身。
 vi.mock("@/components/product/ProductGrid", () => ({
-  ProductGrid: () => <div data-testid="product-grid" />,
+  ProductGrid: ({ products }: { products: { code: string }[] }) => (
+    <div data-testid="product-grid">{products.map((p) => p.code).join(",")}</div>
+  ),
 }));
 
 vi.mock("next/image", () => ({
@@ -189,4 +200,19 @@ describe("/collections/<series> · JSON-LD(BreadcrumbList)", () => {
       container.querySelector('[role="tablist"]'),
     );
   });
+});
+
+vi.mock("@/server/series-navigation/product-order", () => ({
+  publishedOrder: (gid: string) => (gid === "gid://shopify/Collection/77" ? ["2", "3"] : []),
+}));
+it("renders an independent sequence with sold items last for direct series routes", async () => {
+  mockState.showMembers = true;
+  try {
+    const { getByTestId } = render(
+      await SeriesPage({ params: Promise.resolve({ locale: "en", series: "playful-life" }) }),
+    );
+    expect(getByTestId("product-grid")).toHaveTextContent("3,1,2");
+  } finally {
+    mockState.showMembers = false;
+  }
 });

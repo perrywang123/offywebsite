@@ -1,3 +1,6 @@
+import { publishedOrder } from "@/server/series-navigation/product-order";
+import { arrangeSeries } from "@/lib/catalog/series-product-order";
+import { priorityFacts } from "@/lib/catalog/product-priority";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { catalogResult } from "@/server/catalog/result";
 import type { Metadata } from "next";
@@ -88,7 +91,11 @@ export default async function SeriesPage({
         <CommerceUnavailable heading="h1" />
       </div>
     );
-  const products = productsResult.data;
+  const products = arrangeSeries(
+    productsResult.data,
+    publishedOrder(series.shopifyCollectionId),
+    priorityFacts,
+  );
   const idx = seriesList.findIndex((s) => s.slug === slug);
   const name = locale === "zh" ? series.name.zh : series.name.en;
   const tagline = locale === "zh" ? series.tagline.zh : series.tagline.en;
@@ -142,7 +149,7 @@ export default async function SeriesPage({
         <Reveal className="mb-8 flex items-end justify-between">
           <p className="kicker">{looksCount}</p>
         </Reveal>
-        <ProductGrid products={products} locale={locale} density="series" />
+        <ProductGrid products={products} locale={locale} density="series" series={series.slug} />
       </section>
     </>
   );

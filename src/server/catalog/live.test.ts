@@ -250,6 +250,7 @@ describe("getLiveSeriesList", () => {
     expect(await getLiveSeriesList()).toEqual([
       {
         slug: "limited-christmas-edition",
+        shopifyCollectionId: "gid://shopify/Collection/7",
         name: { en: "Shopify holiday collection", zh: "Shopify holiday collection" },
         tagline: { en: "Two winter looks.", zh: "Two winter looks." },
         heroImage: cover,

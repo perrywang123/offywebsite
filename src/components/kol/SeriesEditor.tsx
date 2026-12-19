@@ -13,7 +13,9 @@ import {
 import { Icon } from "./product-priority/Controls";
 import { Actions, Tool, Photo, Confirmation, OrderRows, type Question } from "./series/Controls";
 import { Preview } from "./series/Preview";
+import { SeriesProductEditor } from "./series/SeriesProductEditor";
 import "./series/series.css";
+import "./series/products.css";
 
 type Props = {
   request: (path: string, body?: unknown, signal?: AbortSignal) => Promise<unknown>;
@@ -59,6 +61,22 @@ function describe(data: SeriesCatalog, draft: SeriesRow[]) {
 }
 export function SeriesEditor({ request, account, siteUrl, onSessionExpired, onLogout }: Props) {
   const key = "offy.series." + account;
+  const [selected, select] = useState("");
+  useEffect(() => {
+    const sync = () => select(new URLSearchParams(location.search).get("collection") ?? "");
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  function openCollection(id: string) {
+    const url = new URL(location.href);
+    if (id) url.searchParams.set("collection", id);
+    else url.searchParams.delete("collection");
+    window.history.replaceState(null, "", url);
+    select(id);
+    expand(false);
+    say("");
+  }
   const [market, setMarket] = useState<SeriesMarket>("US");
   const [data, setData] = useState<SeriesCatalog | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -236,6 +254,29 @@ export function SeriesEditor({ request, account, siteUrl, onSessionExpired, onLo
     go("/collections/" + slug);
     if (window.matchMedia("(max-width: 1120px)").matches) expand(true);
   }
+  const entry = pool.find((c) => c.id === selected && live.some((row) => row.id === c.id));
+  if (entry)
+    return (
+      <SeriesProductEditor
+        key={entry.id}
+        entry={entry}
+        data={data}
+        storageKey={key + ".products." + entry.id}
+        siteUrl={siteUrl}
+        request={request}
+        onSessionExpired={onSessionExpired}
+        onLogout={onLogout}
+        onPublished={(order) => setData({ ...data, orders: { ...data.orders, [entry.id]: order } })}
+        busy={busy || data.market !== market}
+        market={setMarket}
+        refresh={() => {
+          // Remount from the fetched revision. Only explicitly discarded drafts are cleared.
+          setData(null);
+          refresh();
+        }}
+        select={openCollection}
+      />
+    );
   const site = new URL("/products", siteUrl).href;
   return (
     <div className="series-ui" aria-busy={busy}>
@@ -319,6 +360,7 @@ export function SeriesEditor({ request, account, siteUrl, onSessionExpired, onLo
               rows={reconcile(rows, pool)}
               edit={edit}
               preview={preview}
+              sortProducts={openCollection}
               live={live}
               siteUrl={siteUrl}
               notify={notify}

@@ -173,22 +173,27 @@ A verified nonempty bag drawer SHALL display `Worldwide shipping: $15 USD per or
 
 ### Requirement: Complete same-series recommendations
 
-The product detail More from this series section SHALL render every other product returned by the successful complete Shopify series query for the selected visitor market, without a six-product display cap. It SHALL exclude the current product, preserve Shopify response order and the existing responsive grid, and keep merch recommendations separate from registered doll series. Product facts SHALL remain Shopify-authoritative; the existing gallery and purchase controls SHALL remain unchanged.
+The product detail More from this series section SHALL render every other product from the complete successful current-market Shopify series query in the same display order as that series, excluding the current product and keeping the responsive grid. A validated source series MAY disambiguate overlapping memberships. Unassigned merchandise without an applicable series SHALL keep its own group. Product facts, gallery and purchase controls SHALL remain Shopify-authoritative.
 
 #### Scenario: Series exceeds six other products
 
-- **WHEN** Shopify returns more than six other products in the current series and market
-- **THEN** all of them appear once in the recommendation grid, in response order, including those beyond the former sixth position
+- **WHEN** Shopify returns more than six other products
+- **THEN** all appear once in collection display order including items beyond the sixth position
 
 #### Scenario: Current product or no other products
 
-- **WHEN** the series response includes the current product
-- **THEN** it is excluded from the recommendation cards; if no other products remain, the recommendation section is omitted
+- **WHEN** the collection includes the current product
+- **THEN** exclude it and omit the section if no others remain
 
 #### Scenario: Recommendation read fails
 
-- **WHEN** the corresponding Shopify series read fails
-- **THEN** the page keeps the verified main product and omits unverified recommendations without a local product fallback
+- **WHEN** the Shopify collection read fails
+- **THEN** keep the verified main product and omit unverified recommendations without local product substitutes
+
+#### Scenario: Overlapping series
+
+- **WHEN** a visitor follows a collection link to a member of multiple series
+- **THEN** use that verified series for the recommendations while keeping the canonical product, commercial classification and purchase controls unchanged
 
 ### Requirement: Direct product checkout
 
