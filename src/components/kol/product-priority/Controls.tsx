@@ -15,6 +15,8 @@ export type Mode = "draft" | "live" | "base";
 export type Device = "phone" | "desktop";
 export type Question = { key: "publish" | "default"; title: string; body: string; confirm: string };
 const icons = {
+  expand: "M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5",
+  menu: "M4 6h16M4 12h16M4 18h16",
   bars: "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
   circles:
     "M3 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M14 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M3 18a4 4 0 1 0 8 0 4 4 0 1 0-8 0M14 18a4 4 0 1 0 8 0 4 4 0 1 0-8 0",

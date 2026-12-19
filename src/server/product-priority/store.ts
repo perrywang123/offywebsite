@@ -47,7 +47,7 @@ export async function readPriorityCatalog(
   const market = marketSchema.parse(country ?? "US");
   const [items, series] = await Promise.all([
     getLiveProducts(market),
-    getLiveSeriesList().catch(() => []),
+    getLiveSeriesList(true).catch(() => []),
   ]).catch(() => {
     throw new AccessError("priority_unavailable", 503);
   });

@@ -1,9 +1,8 @@
-import type { LocalizedString, MerchSeriesSlug, Series } from "./types";
+import type { LocalizedString, MerchSeriesSlug, Series, SeriesSlug } from "./types";
 /** Site grouping for products outside tracked Shopify collections; it has no collection route. */
 export const MERCH_SERIES_SLUG: MerchSeriesSlug = "merch";
 export const merchSeriesName: LocalizedString = { en: "Goods", zh: "周边" };
-type SeriesConfig = Pick<Series, "slug"> &
-  Partial<Pick<Series, "tagline" | "heroImage">> & {
+type SeriesConfig = { slug: SeriesSlug } & Partial<Pick<Series, "tagline" | "heroImage">> & {
     shopifyHandle: string;
     seasonal?: true;
   };

@@ -165,9 +165,11 @@ export function Header({
               </div>
             </div>
 
-            <Link href="/collections" className="transition-opacity hover:opacity-60">
-              {t("nav.series")}
-            </Link>
+            {series.length > 0 && (
+              <Link href="/collections" className="transition-opacity hover:opacity-60">
+                {t("nav.series")}
+              </Link>
+            )}
             <Link href="/about" className="transition-opacity hover:opacity-60">
               {t("nav.about")}
             </Link>

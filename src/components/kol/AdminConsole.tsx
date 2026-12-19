@@ -8,6 +8,7 @@ import type { Campaign } from "@/server/kol/codes";
 import { decimal } from "@/server/kol/money";
 import { MetaDiagnostics } from "./MetaDiagnostics";
 import { CheckoutDiagnostics } from "./CheckoutDiagnostics";
+import { SeriesEditor } from "./SeriesEditor";
 import { ProductPriorityEditor } from "./ProductPriorityEditor";
 import { HomeContentEditor } from "./HomeContentEditor";
 export type View =
@@ -19,7 +20,8 @@ export type View =
   | "checkouts"
   | "meta"
   | "home-config"
-  | "product-priority";
+  | "product-priority"
+  | "series";
 type ConfirmationAction = { kind: string; id: string; title: string };
 type Filters = {
   query: string;
@@ -46,6 +48,7 @@ const nav = [
   ["meta", "06", "广告诊断"],
   ["home-config", "07", "首页配置"],
   ["product-priority", "08", "商品排序"],
+  ["series", "09", "系列管理"],
 ] as const;
 const labels: Record<string, string> = {
   active: "合作中",
@@ -97,6 +100,9 @@ const errorLabels: Record<string, string> = {
   order_unavailable_or_scope: "订单读取失败，请检查订单权限（超过60天需历史权限）",
   cooperation_not_eligible: "合作已暂停或到期，不能发码",
   operation_failed: "操作未完成，请核对状态后重试",
+  series_changed: "其他窗口已发布新的系列配置，请重新载入后调整。",
+  series_unavailable: "暂时无法读取 Shopify 系列，请重试。",
+  series_invalid: "Shopify 集合已变化，请重新读取并核对系列。",
   priority_changed: "其他窗口已发布新排序，请重新读取后修改。",
   priority_unavailable: "暂时无法核对 Shopify 商品，请稍后重试。",
   priority_ineligible: "新增商品在选品市场已不可主推，请刷新商品并移除失效项。",
@@ -438,10 +444,11 @@ export function AdminConsole({ view }: { view: View }) {
   const name = (id: string | null) => data.partners.find((p) => p.id === id)?.name ?? "—";
   const title = nav.find((n) => n[0] === view)!;
   const isHomeConfig = view === "home-config";
+  const isSeries = view === "series";
   const isPriority = view === "product-priority";
   const showCollabs =
     data.accountingMode === "collabs" &&
-    !["checkouts", "meta", "home-config", "product-priority"].includes(view);
+    !["checkouts", "meta", "home-config", "product-priority", "series"].includes(view);
   const partners = data.partners.filter(
     (p) =>
       !query ||
@@ -512,7 +519,14 @@ export function AdminConsole({ view }: { view: View }) {
           {nav
             .filter(([key]) =>
               data.accountingMode === "collabs"
-                ? ["collabs", "checkouts", "meta", "home-config", "product-priority"].includes(key)
+                ? [
+                    "collabs",
+                    "checkouts",
+                    "meta",
+                    "home-config",
+                    "product-priority",
+                    "series",
+                  ].includes(key)
                 : key !== "collabs",
             )
             .map(([key, num, label]) => (
@@ -537,7 +551,7 @@ export function AdminConsole({ view }: { view: View }) {
         </div>
       </aside>
       <main className="admin-main">
-        {!isPriority && (
+        {!isSeries && !isPriority && (
           <header className="page-heading">
             <div>
               {!isHomeConfig && (
@@ -591,6 +605,15 @@ export function AdminConsole({ view }: { view: View }) {
             </div>
           </header>
         )}
+        {isSeries && (
+          <SeriesEditor
+            request={api}
+            onSessionExpired={expireSession}
+            account={data.admin.email}
+            siteUrl={data.siteUrl}
+            onLogout={() => void operate("logout", {}, "已退出")}
+          />
+        )}
         {isPriority && (
           <ProductPriorityEditor
             request={api}
@@ -600,14 +623,17 @@ export function AdminConsole({ view }: { view: View }) {
             onLogout={() => void operate("logout", {}, "已退出")}
           />
         )}
-        {!isPriority && !isHomeConfig && data.health.shopifyAdminConfigured === false && (
-          <p className="message" role="status">
-            未配置 Shopify Admin{" "}
-            {data.accountingMode === "collabs"
-              ? "连接凭据（应用凭据或手动令牌），Shopify 订单只读核对暂不可用。报告快照和结账诊断可正常查看。"
-              : "连接凭据（应用凭据或手动令牌），订单同步与优惠码功能暂不可用。本地合作记录和结账诊断可正常查看。"}
-          </p>
-        )}
+        {!isSeries &&
+          !isPriority &&
+          !isHomeConfig &&
+          data.health.shopifyAdminConfigured === false && (
+            <p className="message" role="status">
+              未配置 Shopify Admin{" "}
+              {data.accountingMode === "collabs"
+                ? "连接凭据（应用凭据或手动令牌），Shopify 订单只读核对暂不可用。报告快照和结账诊断可正常查看。"
+                : "连接凭据（应用凭据或手动令牌），订单同步与优惠码功能暂不可用。本地合作记录和结账诊断可正常查看。"}
+            </p>
+          )}
         {showCollabs && <CollabsWorkspace siteUrl={data.siteUrl} />}
         {view === "collabs" && data.accountingMode !== "collabs" && (
           <p className="message">尚未启用 Collabs 模式，原有合作记录继续保留。</p>
@@ -1301,7 +1327,7 @@ export function AdminConsole({ view }: { view: View }) {
             </div>
           </>
         )}
-        {!isPriority && (
+        {!isSeries && !isPriority && (
           <footer className="admin-footer">
             <span>OFFY / 合作账簿</span>
             <span>

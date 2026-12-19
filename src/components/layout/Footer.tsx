@@ -54,24 +54,28 @@ export async function Footer({ series, locale }: { series: Series[]; locale: str
             <Link href="/products" className={linkCls}>
               {t("nav.shop")}
             </Link>
-            <Link href="/collections" className={linkCls}>
-              {t("nav.collections")}
-            </Link>
+            {series.length > 0 && (
+              <Link href="/collections" className={linkCls}>
+                {t("nav.collections")}
+              </Link>
+            )}
             <Link href="/about" className={linkCls}>
               {t("nav.about")}
             </Link>
           </div>
         </nav>
-        <nav aria-label={t("footer.collectionsHeading")}>
-          <p className="kicker kicker--on-dark mb-4">{t("footer.collectionsHeading")}</p>
-          <div className="text-cream/70 flex flex-col gap-3 text-xs tracking-[var(--tracking-10)] uppercase">
-            {series.slice(0, 6).map((s) => (
-              <Link key={s.slug} href={`/collections/${s.slug}`} className={linkCls}>
-                {locale === "zh" ? s.name.zh : s.name.en}
-              </Link>
-            ))}
-          </div>
-        </nav>
+        {series.length > 0 && (
+          <nav aria-label={t("footer.collectionsHeading")}>
+            <p className="kicker kicker--on-dark mb-4">{t("footer.collectionsHeading")}</p>
+            <div className="text-cream/70 flex flex-col gap-3 text-xs tracking-[var(--tracking-10)] uppercase">
+              {series.map((s) => (
+                <Link key={s.slug} href={`/collections/${s.slug}`} className={linkCls}>
+                  {locale === "zh" ? s.name.zh : s.name.en}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
         {/* HELP & SUPPORT —— 排名与排版**与 MENU / COLLECTIONS 两列完全同一套**
             (容器 `text-cream/70 flex flex-col gap-3 text-xs tracking-[var(--tracking-14)] uppercase`
             + 链接 `linkCls`),落实 brand-site spec「same kicker, link size, tracking

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import {
+  fetchSeriesPreview,
   fetchShopifyCollectionProducts,
   fetchShopifyCollections,
   fetchShopifyProductsOutsideCollections,
@@ -31,6 +32,42 @@ function mockFetch(json: unknown, ok = true): typeof fetch {
   complete(json);
   return vi.fn().mockResolvedValue({ ok, json: async () => json }) as unknown as typeof fetch;
 }
+
+it("keeps the global collection pool even when previewing a market with fewer entries", async () => {
+  const global = ["frontpage", "offy-bags"].map((handle, i) => ({
+    id: "gid://shopify/Collection/" + (i + 1),
+    handle,
+    title: handle,
+    description: "",
+  }));
+  const preview = mockFetch({
+    data: {
+      collections: { nodes: [{ ...global[0], products: { nodes: [{ handle: "blossom" }] } }] },
+      products: {
+        nodes: [
+          {
+            handle: "blossom",
+            title: "Blossom",
+            availableForSale: true,
+            featuredImage: null,
+            priceRange: { minVariantPrice: { amount: "1500.00", currencyCode: "THB" } },
+          },
+        ],
+      },
+    },
+  });
+  const catalog = mockFetch({ data: { collections: { nodes: global } } });
+  const request: typeof fetch = vi.fn((url, init) => {
+    const { query } = JSON.parse(String(init?.body));
+    expect(query).toMatch(/^query /);
+    return query.includes("SeriesPreview") ? preview(url, init) : catalog(url, init);
+  });
+  const { entries, items, all } = await fetchSeriesPreview("TH", request);
+  expect(entries.map((e) => e.handle)).toEqual(["frontpage", "offy-bags"]);
+  expect(items.get(global[0].id)).toEqual(["blossom"]);
+  expect(items.get(global[1].id)).toEqual([]);
+  expect(all[0]).toMatchObject({ handle: "blossom", currency: "THB" });
+});
 
 describe("listShopifyProducts", () => {
   it("carries the restocking status in the collection reads used for bag hydration", async () => {
@@ -150,7 +187,14 @@ describe("fetchShopifyCollections", () => {
     const f = mockFetch({
       data: {
         collections: {
-          nodes: [{ handle: "limited-christmas-edition", title: "Holiday collection", image }],
+          nodes: [
+            {
+              id: "gid://shopify/Collection/3",
+              handle: "limited-christmas-edition",
+              title: "Holiday collection",
+              image,
+            },
+          ],
         },
       },
     });
@@ -164,11 +208,13 @@ describe("fetchShopifyCollections", () => {
         collections: {
           nodes: [
             {
+              id: "gid://shopify/Collection/1",
               handle: "frontpage",
               title: "OFFY Princess Series",
               description: "A bespoke wardrobe.",
             },
             {
+              id: "gid://shopify/Collection/2",
               handle: "outdoor-sporty系列",
               title: "OFFY Streetwear Series",
               description: "Unfiltered attitude.",
@@ -179,8 +225,14 @@ describe("fetchShopifyCollections", () => {
     });
     const items = await fetchShopifyCollections(f);
     expect(items).toEqual([
-      { handle: "frontpage", title: "OFFY Princess Series", description: "A bespoke wardrobe." },
       {
+        id: "gid://shopify/Collection/1",
+        handle: "frontpage",
+        title: "OFFY Princess Series",
+        description: "A bespoke wardrobe.",
+      },
+      {
+        id: "gid://shopify/Collection/2",
         handle: "outdoor-sporty系列",
         title: "OFFY Streetwear Series",
         description: "Unfiltered attitude.",

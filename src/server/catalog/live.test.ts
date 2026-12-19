@@ -195,10 +195,30 @@ const STICKER = {
 describe("getLiveSeriesList", () => {
   it("overrides the English series name with the live Shopify collection title; uses the Shopify title in both retained locale fields", async () => {
     mockedCollections.mockResolvedValue([
-      { handle: "frontpage", title: "OFFY Princess Series", description: "x" },
-      { handle: "outdoor-sporty系列", title: "OFFY Streetwear Series", description: "x" },
-      { handle: "趣味生活系列", title: "OFFY Dress-up Series", description: "x" },
-      { handle: "home-featured", title: "Home Featured", description: "Homepage curation" },
+      {
+        id: "gid://shopify/Collection/1",
+        handle: "frontpage",
+        title: "OFFY Princess Series",
+        description: "x",
+      },
+      {
+        id: "gid://shopify/Collection/2",
+        handle: "outdoor-sporty系列",
+        title: "OFFY Streetwear Series",
+        description: "x",
+      },
+      {
+        id: "gid://shopify/Collection/3",
+        handle: "趣味生活系列",
+        title: "OFFY Dress-up Series",
+        description: "x",
+      },
+      {
+        id: "gid://shopify/Collection/4",
+        handle: "home-featured",
+        title: "Home Featured",
+        description: "Homepage curation",
+      },
     ]);
     const series = await getLiveSeriesList();
     const outdoor = series.find((s) => s.slug === "outdoor-sporty")!;
@@ -217,9 +237,10 @@ describe("getLiveSeriesList", () => {
   it("uses the registered seasonal collection's live name, copy and cover URL", async () => {
     const cover = "https://cdn.shopify.com/season.jpg";
     mockedCollections.mockResolvedValue([
-      { handle: "featured", title: "FEATURED" },
-      { handle: "offy-bags", title: "OFFY BAGS" },
+      { id: "gid://shopify/Collection/5", handle: "featured", title: "FEATURED" },
+      { id: "gid://shopify/Collection/6", handle: "offy-bags", title: "OFFY BAGS" },
       {
+        id: "gid://shopify/Collection/7",
         handle: "limited-christmas-edition",
         title: "Shopify holiday collection",
         description: "Two winter looks.",

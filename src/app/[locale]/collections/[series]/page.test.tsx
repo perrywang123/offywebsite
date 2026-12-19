@@ -11,6 +11,7 @@ import { env } from "@/lib/env";
  *   · description 用该系列的 tagline(数据源 `lib/catalog/series.ts`)。
  */
 const mockState = vi.hoisted(() => ({
+  hideStreetwear: false,
   liveName: null as string | null,
   seoTitle: null as string | null,
 }));
@@ -47,20 +48,23 @@ vi.mock("@/lib/geo", async (importOriginal) => ({
 vi.mock("@/server/catalog/live", async () => {
   const { seriesList } = await import("@/lib/catalog/series");
   return {
-    getLiveSeriesList: async () =>
-      seriesList.map((s) => ({
-        ...s,
-        seo: { title: mockState.seoTitle },
-        name: {
-          en:
-            s.slug === "outdoor-sporty"
-              ? (mockState.liveName ?? "Fashion Lifestyle")
-              : s.slug === "playful-life"
-                ? "Playful Life"
-                : "Princess Lady",
-          zh: "Shopify test collection",
-        },
-      })),
+    getLiveSeriesList: async (includeHidden = false) =>
+      seriesList
+        .filter((s) => includeHidden || !mockState.hideStreetwear || s.slug !== "outdoor-sporty")
+        .map((s) => ({
+          ...s,
+          hidden: mockState.hideStreetwear && s.slug === "outdoor-sporty",
+          seo: { title: mockState.seoTitle },
+          name: {
+            en:
+              s.slug === "outdoor-sporty"
+                ? (mockState.liveName ?? "Fashion Lifestyle")
+                : s.slug === "playful-life"
+                  ? "Playful Life"
+                  : "Princess Lady",
+            zh: "Shopify test collection",
+          },
+        })),
     getLiveProductsBySeries: async () => [],
   };
 });
@@ -92,6 +96,22 @@ const meta = (series: string) =>
   generateMetadata({ params: Promise.resolve({ locale: "en", series }) });
 
 describe("/collections/<series> metadata · self-canonical", () => {
+  it("keeps a hidden deep link and its metadata without an entry or a fictitious series number", async () => {
+    mockState.hideStreetwear = true;
+    try {
+      const result = await meta("outdoor-sporty");
+      expect(result.title).toEqual({ absolute: "Streetwear Series Plush Bag Charms | is.offy" });
+      const { container } = render(
+        await SeriesPage({ params: Promise.resolve({ locale: "en", series: "outdoor-sporty" }) }),
+      );
+      expect(container.querySelector("h1")).toHaveTextContent("Fashion Lifestyle");
+      expect(container.querySelector('a[href="/collections/outdoor-sporty"]')).toBeNull();
+      expect(container.querySelector('a[href="/collections/princess-lady"]')).not.toBeNull();
+      expect(container).not.toHaveTextContent(/series 00/i);
+    } finally {
+      mockState.hideStreetwear = false;
+    }
+  });
   it("canonical 是当前系列自己的路径,不是首页 /", async () => {
     expect((await meta("outdoor-sporty")).alternates?.canonical).toBe(
       "/collections/outdoor-sporty",

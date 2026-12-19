@@ -31,6 +31,7 @@ export interface ShopifyListItem {
   maxQuantityPerOrder?: 1;
 }
 export interface ShopifyCollectionSummary {
+  id: string;
   seo?: SearchSeo;
   handle: string;
   title: string;
@@ -151,26 +152,27 @@ export async function listShopifyProducts(
   );
   return nodes.map(listItem);
 }
+const collectionSchema = z.object({
+  id: z.string().regex(/^gid:\/\/shopify\/Collection\/[1-9]\d{0,23}$/),
+  handle: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().optional(),
+  seo: z.object({ title: z.string().nullish(), description: z.string().nullish() }).nullish(),
+  image: z
+    .object({
+      url: z.string().url(),
+      width: z.number().int().positive().nullish(),
+      height: z.number().int().positive().nullish(),
+    })
+    .nullish(),
+});
 export async function fetchShopifyCollections(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ShopifyCollectionSummary[]> {
-  const schema = z.object({
-    handle: z.string().min(1),
-    title: z.string().min(1),
-    description: z.string().optional(),
-    seo: z.object({ title: z.string().nullish(), description: z.string().nullish() }).nullish(),
-    image: z
-      .object({
-        url: z.string().url(),
-        width: z.number().int().positive().nullish(),
-        height: z.number().int().positive().nullish(),
-      })
-      .nullish(),
-  });
   const nodes = await connection(
-    schema,
+    collectionSchema,
     "collections-list",
-    `query Collections($after:String) @inContext(country:${normalizeCountry()}) { collections(first:250,after:$after) { nodes { handle title description seo { title description } image { url width height } } ${pagination} } }`,
+    `query Collections($after:String) @inContext(country:${normalizeCountry()}) { collections(first:250,after:$after) { nodes { id handle title description seo { title description } image { url width height } } ${pagination} } }`,
     {},
     (d) => field(d, "collections"),
     fetchImpl,
@@ -225,4 +227,65 @@ export async function fetchShopifyProductsOutsideCollections(
         (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0),
     )
     .map(extendedItem);
+}
+
+// The selected market supplies products and prices. The editable collection pool
+// must match the storefront navigation even when a market omits a collection.
+export async function fetchSeriesPreview(country: string, fetchImpl: typeof fetch = fetch) {
+  const cc = normalizeCountry(country);
+  const query = `query SeriesPreview @inContext(country:${cc}) {
+   collections(first:25) { nodes { id handle title description image { url }
+     products(first:100) { nodes { handle } ${pagination} }
+   } ${pagination} }
+   products(first:100,sortKey:CREATED_AT,reverse:true) { nodes { ${fields} ${extra} } ${pagination} }
+ }`;
+  const members = z.object({
+    nodes: z.array(z.object({ handle: z.string().min(1) })),
+    pageInfo: pageInfoSchema,
+  });
+  const shape = z.object({
+    collections: z.object({
+      nodes: z.array(collectionSchema.extend({ products: members })),
+      pageInfo: pageInfoSchema,
+    }),
+    products: z.object({ nodes: z.array(extendedSchema), pageInfo: pageInfoSchema }),
+  });
+  const data = validated(
+    shape,
+    await storefrontRequest("series-preview-" + cc, query, {}, fetchImpl),
+  );
+  const { collections, products } = data;
+  const entries: ShopifyCollectionSummary[] =
+    collections.pageInfo.hasNextPage || cc !== normalizeCountry()
+      ? await fetchShopifyCollections(fetchImpl)
+      : collections.nodes.map(({ id, title, description, handle, image }) => ({
+          id,
+          title,
+          description: description ?? "",
+          handle,
+          image: image ?? undefined,
+        }));
+  const items = new Map<string, string[]>();
+  for (const c of entries) {
+    const page = collections.nodes.find((n) => n.id === c.id)?.products;
+    if (!page && !collections.pageInfo.hasNextPage) {
+      items.set(c.id, []);
+      continue;
+    }
+    const nodes =
+      page && !page.pageInfo.hasNextPage
+        ? page.nodes
+        : await fetchShopifyCollectionProducts(c.handle, cc, fetchImpl).catch((e) => {
+            if (e instanceof ShopifyCollectionNotFoundError && cc !== normalizeCountry()) return [];
+            throw e;
+          });
+    items.set(
+      c.id,
+      nodes.map((n) => n.handle),
+    );
+  }
+  const all = products.pageInfo.hasNextPage
+    ? await fetchShopifyProductsOutsideCollections([], cc, fetchImpl)
+    : products.nodes.map(extendedItem);
+  return { entries, items, all };
 }

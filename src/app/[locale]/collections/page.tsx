@@ -1,3 +1,4 @@
+import { overviewCover } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { catalogResult } from "@/server/catalog/result";
 import type { Metadata } from "next";
@@ -27,12 +28,6 @@ export const dynamic = "force-dynamic";
  *   playful-life   → hero-dressup.jpg    连衣裙/背带裤/深灰地面组(Dress-up)
  * 改这里之前请先打开图片确认内容,不要凭文件名猜(本轮 bug 就是这么来的)。
  */
-const SERIES_OVERVIEW_IMAGE: Partial<Record<string, string>> = {
-  "princess-lady": "/assets/hero/hero-princess.jpg",
-  "outdoor-sporty": "/assets/hero/hero-streetwear.jpg",
-  "playful-life": "/assets/hero/hero-dressup.jpg",
-};
-
 /**
  * 本页自己的 metadata。没有它时页面会继承 layout 的 canonical(首页 `/`),
  * 被 Google 判成首页副本。canonical 走 `publicPath()`,英文站无语言前缀。
@@ -70,7 +65,7 @@ export default async function CollectionsPage({ params }: { params: Promise<{ lo
         list.map(async (s) => ({
           ...s,
           count: (await getLiveProductsBySeries(s.slug, country)).length,
-          image: SERIES_OVERVIEW_IMAGE[s.slug] ?? s.heroImage,
+          image: overviewCover(s),
         })),
       );
     })(),
@@ -97,6 +92,11 @@ export default async function CollectionsPage({ params }: { params: Promise<{ lo
         </p>
       </header>
 
+      {!series.length && (
+        <Link className="underline" href="/products">
+          {locale === "zh" ? "查看全部商品" : "Browse All Products"} →
+        </Link>
+      )}
       <div className="flex flex-col gap-6">
         {series.map((s, i) => {
           const name = locale === "zh" ? s.name.zh : s.name.en;

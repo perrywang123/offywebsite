@@ -1,6 +1,5 @@
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { catalogResult } from "@/server/catalog/result";
-import { seriesMap } from "@/lib/catalog/series";
 import type { Metadata } from "next";
 import { pageMetadata, seriesSearchCopy } from "@/lib/seo/metadata";
 import Image from "next/image";
@@ -33,7 +32,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string; series: string }>;
 }): Promise<Metadata> {
   const { locale, series: slug } = await params;
-  const result = await catalogResult(getLiveSeriesList());
+  const result = await catalogResult(getLiveSeriesList(true));
   if (result.status === "unavailable")
     return {
       ...pageMetadata(locale, `/collections/${slug}`, {
@@ -72,16 +71,15 @@ export default async function SeriesPage({
 
   // 实时拉取:系列名称/该系列下的商品清单均来自 Shopify 当前真实状态,
 
-  if (!Object.prototype.hasOwnProperty.call(seriesMap, slug)) notFound();
-  const result = await catalogResult(getLiveSeriesList());
+  const result = await catalogResult(getLiveSeriesList(true));
   if (result.status === "unavailable")
     return (
       <div className="container-site section-y">
         <CommerceUnavailable heading="h1" />
       </div>
     );
-  const seriesList = result.data;
-  const series = seriesList.find((s) => s.slug === slug);
+  const seriesList = result.data.filter((s) => !s.hidden);
+  const series = result.data.find((s) => s.slug === slug);
   if (!series) notFound();
   const productsResult = await catalogResult(getLiveProductsBySeries(series.slug, country));
   if (productsResult.status === "unavailable")
@@ -125,10 +123,12 @@ export default async function SeriesPage({
         <div className="grain absolute inset-0 opacity-[0.05]" />
         <div className="container-site relative z-10 pb-14">
           <p className="kicker kicker--on-dark mb-3">
-            {t("seriesHeroKicker", {
-              n: String(idx + 1).padStart(2, "0"),
-              count: products.length,
-            })}
+            {idx < 0
+              ? looksCount
+              : t("seriesHeroKicker", {
+                  n: String(idx + 1).padStart(2, "0"),
+                  count: products.length,
+                })}
           </p>
           <h1 className="font-display text-cream max-w-3xl text-5xl leading-[0.95] font-semibold tracking-tight [overflow-wrap:anywhere] uppercase md:text-7xl">
             {name}

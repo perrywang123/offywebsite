@@ -1,3 +1,5 @@
+import { publishedSeries } from "../series-navigation/store";
+import { seriesPool, reconcile } from "../../lib/catalog/series-navigation";
 import { cache } from "react";
 import type { Product, ProductSeries, Series, SeriesSlug } from "../../lib/catalog/types";
 import {
@@ -68,22 +70,26 @@ export function toLiveProduct(
   };
 }
 // React cache deduplicates within a server render only, never across requests or markets.
-export const getLiveSeriesList = cache(async (): Promise<Series[]> => {
-  const remote = await fetchShopifyCollections();
-  return seriesList.flatMap((config) => {
-    const collection = remote.find((c) => c.handle === config.shopifyHandle);
-    if (!collection) return [];
+const managedSeries = cache(async (): Promise<Series[]> => {
+  const pool = seriesPool(await fetchShopifyCollections());
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  return reconcile(publishedSeries(), pool).map((row) => {
+    const { collection, slug, heroImage, core } = byId.get(row.id)!;
     const description = collection.description.trim();
-    return [
-      {
-        slug: config.slug,
-        name: { en: collection.title, zh: collection.title },
-        tagline: config.tagline ?? { en: description, zh: description },
-        heroImage: config.heroImage ?? collection.image?.url ?? "/assets/hero/hero-brand.jpg",
-        ...(collection.seo ? { seo: collection.seo } : {}),
-      },
-    ];
+    return {
+      slug,
+      name: { en: collection.title, zh: collection.title },
+      tagline: (core ? seriesMap[slug].tagline : undefined) ?? { en: description, zh: description },
+      heroImage,
+      ...(collection.seo ? { seo: collection.seo } : {}),
+      ...(!core ? { shopifyCollectionId: collection.id, shopifyHandle: collection.handle } : {}),
+      ...(!row.visible ? { hidden: true } : {}),
+    };
   });
+});
+export const getLiveSeriesList = cache(async (includeHidden = false): Promise<Series[]> => {
+  const list = await managedSeries();
+  return includeHidden ? list : list.filter((s) => !s.hidden);
 });
 const collectionItems = cache((slug: SeriesSlug, country: string) =>
   fetchShopifyCollectionProducts(seriesMap[slug].shopifyHandle, country),
@@ -94,10 +100,21 @@ export const getLiveMerchProducts = cache(async (country: string): Promise<Produ
   ),
 );
 export const getLiveProductsBySeries = cache(
-  async (slug: ProductSeries, country: string): Promise<Product[]> =>
-    slug === MERCH_SERIES_SLUG
-      ? getLiveMerchProducts(country)
-      : (await collectionItems(slug, country)).map((item, i) => toLiveProduct(item, slug, i * 10)),
+  async (slug: string, country: string): Promise<Product[]> => {
+    if (slug === MERCH_SERIES_SLUG) return getLiveMerchProducts(country);
+    if (Object.hasOwn(seriesMap, slug)) {
+      const primary = seriesMap[slug].slug;
+      return (await collectionItems(primary, country)).map((item, i) =>
+        toLiveProduct(item, primary, i * 10),
+      );
+    }
+    // Only resolve a registered presentation route. Keep canonical product classifications
+    // separate from arbitrary Shopify groupings (including FEATURED and sale filters).
+    const series = (await getLiveSeriesList(true)).find((c) => c.slug === slug);
+    if (!series?.shopifyHandle) throw new ShopifyCollectionNotFoundError();
+    const items = await fetchShopifyCollectionProducts(series.shopifyHandle, country);
+    return items.map((item, i) => toLiveProduct(item, MERCH_SERIES_SLUG, i * 10));
+  },
 );
 export const getLiveProducts = cache(async (country: string): Promise<Product[]> => {
   const groups = await Promise.all([

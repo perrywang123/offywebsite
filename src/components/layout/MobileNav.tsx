@@ -105,13 +105,15 @@ export function MobileNav({ series }: { series: Series[] }) {
                     </Link>
                   ))}
                 </div>
-                <Link
-                  href="/collections"
-                  onClick={close}
-                  className="border-cream-line/60 flex min-h-12 items-center border-b transition-opacity hover:opacity-60"
-                >
-                  {t("nav.series")}
-                </Link>
+                {series.length > 0 && (
+                  <Link
+                    href="/collections"
+                    onClick={close}
+                    className="border-cream-line/60 flex min-h-12 items-center border-b transition-opacity hover:opacity-60"
+                  >
+                    {t("nav.series")}
+                  </Link>
+                )}
                 <Link
                   href="/about"
                   onClick={close}

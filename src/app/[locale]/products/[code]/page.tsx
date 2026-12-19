@@ -1,3 +1,4 @@
+import { seriesForProduct } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { pageMetadata, productSearchCopy } from "@/lib/seo/metadata";
 import { catalogResult } from "@/server/catalog/result";
@@ -147,10 +148,8 @@ export default async function ProductDetailPage({
     getLiveSeriesList().catch(() => []),
     previewWithoutSeries ? [] : getLiveProductsBySeries(product.series, country).catch(() => []),
   ]);
-  const liveSeries = seriesList.find((s) => s.slug === product.series);
-  // 系列展示名:真实系列用实时名(商家改 Shopify 标题即时生效);merch(贴纸/帆布包
-  // 这类不属于任何系列的周边)**没有系列页**,名字取 lib/catalog/series.ts 里的
-  // 哨兵展示名 —— 否则页面上会显示裸的 "merch"。
+  const liveSeries = seriesForProduct(product, seriesList);
+  // 周边可以关联手动启用的系列。没有可见入口时只保留周边文字。
   const seriesName =
     liveSeries?.name ??
     (product.series === "merch" && !previewWithoutSeries ? merchSeriesName : undefined);

@@ -1,3 +1,5 @@
+import { readSeriesCatalog } from "@/server/series-navigation/preview";
+import { publishSeries } from "@/server/series-navigation/store";
 import { collabsGet, collabsPost } from "@/server/collabs/admin";
 import { collabsMode } from "@/server/collabs/mode";
 import { NextResponse } from "next/server";
@@ -78,6 +80,8 @@ export async function GET(request: Request, context: Context) {
     if (path[0] === "checkouts") return diagnosticAdminGet(request, path);
     const db = getKolDb(),
       admin = requireAdmin(db, request.headers);
+    if (path[0] === "series" && path.length === 1)
+      return json(await readSeriesCatalog(db, new URL(request.url).searchParams.get("market")));
     if (path[0] === "product-priority" && path.length === 1)
       return json(await readPriorityCatalog(db, new URL(request.url).searchParams.get("market")));
     if (path[0] === "home-config") {
@@ -143,6 +147,8 @@ export async function POST(request: Request, context: Context) {
       return response;
     }
     const admin = requireAdmin(db, request.headers);
+    if (path[0] === "series" && path.length === 1)
+      return json(await publishSeries(db, await request.json(), admin.id));
     if (path[0] === "product-priority" && path.length === 1)
       return json(await publishPriority(db, await request.json(), admin.id));
     if (path[0] === "home-config") {

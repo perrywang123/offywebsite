@@ -93,7 +93,11 @@ export interface Product {
 
 export interface Series {
   seo?: SearchSeo;
-  slug: SeriesSlug;
+  slug: string;
+  /** Dynamic collection route only. Product classification remains independent. */
+  shopifyCollectionId?: string;
+  shopifyHandle?: string;
+  hidden?: boolean;
   name: LocalizedString;
   tagline: LocalizedString;
   /** Editorial hero or the current Shopify collection cover. */
