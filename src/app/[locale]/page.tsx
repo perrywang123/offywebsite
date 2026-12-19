@@ -1,3 +1,5 @@
+import { publishedPriority } from "@/server/product-priority/store";
+import { prioritize } from "@/lib/catalog/product-priority";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { pageMetadata, searchCopy } from "@/lib/seo/metadata";
 import { catalogResult } from "@/server/catalog/result";
@@ -190,7 +192,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               )}
               {allResult.status === "ready" && (
                 <HomeProductRoster
-                  products={allProducts}
+                  products={prioritize(allProducts, publishedPriority())}
                   locale={locale}
                   title={t("rosterTitle")}
                 />

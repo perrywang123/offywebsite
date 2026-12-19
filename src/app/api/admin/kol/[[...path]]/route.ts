@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { metaAdminGet } from "@/server/meta/admin";
 import { diagnosticAdminGet, diagnosticAdminPost } from "@/server/checkout-diagnostics/admin";
+import { readPriorityCatalog, publishPriority } from "@/server/product-priority/store";
 import { loadHomeContent, publishHomeContent } from "@/server/home-content/store";
 import { homeImageResponse, storeHomeImage } from "@/server/home-content/media";
 import { getKolDb } from "@/server/kol/database";
@@ -77,6 +78,8 @@ export async function GET(request: Request, context: Context) {
     if (path[0] === "checkouts") return diagnosticAdminGet(request, path);
     const db = getKolDb(),
       admin = requireAdmin(db, request.headers);
+    if (path[0] === "product-priority" && path.length === 1)
+      return json(await readPriorityCatalog(db, new URL(request.url).searchParams.get("market")));
     if (path[0] === "home-config") {
       if (path.length === 1) return json(loadHomeContent(db));
       if (path.length === 3 && path[1] === "media") return homeImageResponse(db, path[2], true);
@@ -140,6 +143,8 @@ export async function POST(request: Request, context: Context) {
       return response;
     }
     const admin = requireAdmin(db, request.headers);
+    if (path[0] === "product-priority" && path.length === 1)
+      return json(await publishPriority(db, await request.json(), admin.id));
     if (path[0] === "home-config") {
       if (path.length === 1)
         return json(await publishHomeContent(db, await request.json(), admin.id));

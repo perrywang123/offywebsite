@@ -1,6 +1,13 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { HomeContent } from "@/lib/home-content";
 
+export const productPriority = sqliteTable("product_priority", {
+  id: integer("id").primaryKey(),
+  revision: integer("revision").notNull(),
+  live: text("live", { mode: "json" }).$type<string[]>().notNull(),
+  previous: text("previous", { mode: "json" }).$type<string[]>(),
+});
+
 export const homepageContent = sqliteTable("homepage_content", {
   id: integer("id").primaryKey(),
   revision: integer("revision").notNull(),

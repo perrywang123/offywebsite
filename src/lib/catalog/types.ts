@@ -80,6 +80,7 @@ export interface Product {
   /** Optional badge rendered on the card, e.g. "区域限定" (regional exclusive). */
   badge?: string;
   shopifyProductId?: string;
+  displayOnly?: boolean;
   shopifyCollectionIds?: string[];
   toteGift?: ToteGiftStyles;
   /** Shopify Storefront variant GID for hosted checkout, e.g. "gid://shopify/ProductVariant/123". */

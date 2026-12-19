@@ -385,3 +385,19 @@ describe("fetchShopifyProductsOutsideCollections", () => {
     ).rejects.toThrow();
   });
 });
+it("reads stable product identity and display-only alongside the collection, not the variant id", async () => {
+  const item = {
+    id: "gid://shopify/Product/123",
+    handle: "current",
+    title: "Current",
+    displayOnly: { value: "true" },
+    featuredImage: null,
+    availableForSale: true,
+    priceRange: { minVariantPrice: { amount: "43.90", currencyCode: "USD" } },
+  };
+  const f = mockFetch({ data: { collectionByHandle: { products: { nodes: [item] } } } });
+  expect(await fetchShopifyCollectionProducts("frontpage", "US", f)).toMatchObject([
+    { productId: item.id, displayOnly: true },
+  ]);
+  expect(String(vi.mocked(f).mock.calls[0][1]?.body)).toContain("display_only");
+});

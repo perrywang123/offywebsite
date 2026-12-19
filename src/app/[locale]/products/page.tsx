@@ -1,3 +1,5 @@
+import { publishedPriority } from "@/server/product-priority/store";
+import { prioritize } from "@/lib/catalog/product-priority";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { catalogResult } from "@/server/catalog/result";
 import type { Metadata } from "next";
@@ -70,7 +72,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ local
           <p className="text-ink-soft mt-2 max-w-[65ch]">{searchCopy["/products"].description}</p>
         </header>
 
-        <ProductGrid products={products} locale={locale} />
+        <ProductGrid products={prioritize(products, publishedPriority())} locale={locale} />
       </div>
     </>
   );

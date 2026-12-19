@@ -81,6 +81,8 @@ const homeState = vi.hoisted(() => ({
   content: null as HomeContent | null,
 }));
 
+vi.mock("@/server/product-priority/store", () => ({ publishedPriority: () => ["4321"] }));
+
 vi.mock("@/server/home-content/store", async () => {
   const { defaultHomeContent } = await import("@/lib/home-content");
   return { getPublishedHomeContent: () => homeState.content ?? defaultHomeContent() };
@@ -361,6 +363,26 @@ describe("首页 · 名册不含 merch", () => {
   it("过滤按 series === merch,未来新增的周边商品也自动排除", async () => {
     await renderHome();
     expect(screen.queryByTitle("MYSTERY MUG")).toBeNull();
+  });
+
+  it("applies published product IDs to the roster only and keeps the original featured selection", async () => {
+    homeState.newsProducts = [
+      {
+        ...liveProduct(item("ranked", "RANKED"), "playful-life", 0),
+        shopifyProductId: "gid://shopify/Product/4321",
+      },
+    ];
+    await renderHome();
+    const roster = screen.getByRole("region", { name: en.home.rosterTitle });
+    expect(
+      within(roster)
+        .getAllByRole("link")
+        .map((node) => node.getAttribute("href")),
+    ).toEqual(["/products/ranked", "/products/little-heiress", "/products/noir"]);
+    const featured = screen
+      .getByRole("heading", { name: en.home.featuredTitle })
+      .closest("section")!;
+    expect(within(featured).queryByText("RANKED")).toBeNull();
   });
 
   it("restores every verified non-merch thumbnail in All Products after FEATURED", async () => {

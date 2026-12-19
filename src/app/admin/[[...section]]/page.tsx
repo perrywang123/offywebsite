@@ -13,6 +13,7 @@ export default async function AdminPage({ params }: { params: Promise<{ section?
       "checkouts",
       "meta",
       "home-config",
+      "product-priority",
     ].includes(view)
   )
     notFound();

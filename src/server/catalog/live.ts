@@ -61,6 +61,8 @@ export function toLiveProduct(
     isQuoteOnly: false,
     sortOrder,
     shopifyHandle: item.handle,
+    ...(item.productId ? { shopifyProductId: item.productId } : {}),
+    ...(item.displayOnly ? { displayOnly: true } : {}),
     shopifyVariantId: item.variantId ?? undefined,
     skuCode: item.sku ?? undefined,
   };

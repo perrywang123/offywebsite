@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import en from "../../../../messages/en.json";
 
@@ -41,10 +42,25 @@ vi.mock("@/lib/geo", async (importOriginal) => ({
   pickCountry: () => "US",
 }));
 
-// 只给 metadata 需要的长度信息;页面渲染路径本测试不触发。
+vi.mock("@/server/product-priority/store", () => ({ publishedPriority: () => ["3"] }));
+vi.mock("@/components/product/ProductGrid", () => ({
+  ProductGrid: ({ products }: { products: { code: string }[] }) => (
+    <ul>
+      {products.map((p) => (
+        <li key={p.code}>{p.code}</li>
+      ))}
+    </ul>
+  ),
+}));
+vi.mock("@/components/layout/CategoryTabs", () => ({ CategoryTabs: () => null }));
 vi.mock("@/server/catalog/live", () => ({
   getLiveProducts: async () =>
-    Array.from({ length: mockState.count }, (_, i) => ({ code: `p-${i}` })),
+    Array.from({ length: mockState.count }, (_, i) => ({
+      code: `p-${i}`,
+      isAvailable: true,
+      priceCents: 1000,
+      shopifyProductId: "gid://shopify/Product/" + (i + 1),
+    })),
   getLiveSeriesList: async () => [],
 }));
 
@@ -63,7 +79,7 @@ vi.mock("next/image", () => ({
   ),
 }));
 
-import { generateMetadata } from "./page";
+import ProductsPage, { generateMetadata } from "./page";
 
 const meta = () => generateMetadata({ params: Promise.resolve({ locale: "en" }) });
 
@@ -91,4 +107,11 @@ describe("/products metadata · self-canonical", () => {
     );
     mockState.count = 30;
   });
+});
+
+it("applies the published order before rendering the complete product grid", async () => {
+  render(await ProductsPage({ params: Promise.resolve({ locale: "en" }) }));
+  const items = screen.getAllByRole("listitem");
+  expect(items).toHaveLength(30);
+  expect(items.slice(0, 4).map((li) => li.textContent)).toEqual(["p-2", "p-0", "p-1", "p-3"]);
 });

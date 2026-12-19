@@ -46,3 +46,9 @@ it("hosts homepage configuration in the same guarded console", async () => {
   render(<AdminWorkspace>{child}</AdminWorkspace>);
   expect(screen.getByRole("heading", { name: "home-config" })).toBeInTheDocument();
 });
+it("hosts product priority in the same guarded console", async () => {
+  route.pathname = "/admin/product-priority";
+  const child = await AdminPage({ params: Promise.resolve({ section: ["product-priority"] }) });
+  render(<AdminWorkspace>{child}</AdminWorkspace>);
+  expect(screen.getByRole("heading", { name: "product-priority" })).toBeInTheDocument();
+});

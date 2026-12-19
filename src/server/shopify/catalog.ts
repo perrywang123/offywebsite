@@ -38,6 +38,8 @@ export interface ShopifyCollectionSummary {
   image?: { url: string; width?: number | null; height?: number | null };
 }
 export interface ShopifyCollectionProductItem extends ShopifyListItem {
+  productId?: string;
+  displayOnly?: boolean;
   variantId: string | null;
   sku: string | null;
   createdAt: string | null;
@@ -64,10 +66,12 @@ const nodeSchema = z.object({
   }),
 });
 const extendedSchema = nodeSchema.extend({
+  id: z.string().optional(),
+  displayOnly: z.object({ value: z.string() }).nullish(),
   createdAt: z.string().datetime().nullable().optional(),
 });
 const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${purchaseStatusFields}`;
-const extra = `createdAt`;
+const extra = `id createdAt displayOnly: metafield(namespace: "custom", key: "display_only") { value }`;
 const pagination = `pageInfo { hasNextPage endCursor }`;
 function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
   const releaseAt = readReleaseDate(n);
@@ -87,6 +91,8 @@ function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
 function extendedItem(n: z.infer<typeof extendedSchema>): ShopifyCollectionProductItem {
   return {
     ...listItem(n),
+    ...(n.id ? { productId: n.id } : {}),
+    ...(n.displayOnly?.value === "true" ? { displayOnly: true } : {}),
     variantId: n.variants.nodes[0]?.id ?? null,
     sku: n.variants.nodes[0]?.sku || null,
     createdAt: n.createdAt ?? null,
