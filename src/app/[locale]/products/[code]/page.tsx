@@ -26,6 +26,7 @@ import { presentScheduledProductCopy } from "@/lib/catalog/launch-copy";
 import { extractEstimatedDelivery } from "@/lib/catalog/product-delivery";
 import { extractProductStyling } from "@/lib/catalog/product-styling";
 import { env } from "@/lib/env";
+import { merchantCountry } from "@/lib/merchant-market";
 import { pickCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/pricing";
 import { ProductDeliveryNotice } from "@/components/product/ProductDeliveryNotice";
@@ -49,13 +50,29 @@ import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export const dynamic = "force-dynamic";
 
+type ProductQuery = {
+  variant?: string | string[];
+  series?: string | string[];
+  country?: string | string[];
+};
+
+async function productMarket(code: string, params?: Promise<ProductQuery>) {
+  const offerCountry =
+    code === TOTE_GIFT_CODE || code === SWAN_QUEEN_GIFT_CODE
+      ? undefined
+      : merchantCountry((await params)?.country);
+  return { offerCountry, country: offerCountry ?? pickCountry(await headers()) };
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
+  searchParams?: Promise<ProductQuery>;
   params: Promise<{ locale: string; code: string }>;
 }): Promise<import("next").Metadata> {
   const { locale, code } = await params;
-  const country = pickCountry(await headers());
+  const { country } = await productMarket(code, searchParams);
   const result = await catalogResult(getLiveProductByCode(code, country));
   if (result.status === "unavailable")
     return {
@@ -86,7 +103,7 @@ export default async function ProductDetailPage({
   searchParams,
 }: {
   params: Promise<{ locale: string; code: string }>;
-  searchParams?: Promise<{ variant?: string | string[]; series?: string | string[] }>;
+  searchParams?: Promise<ProductQuery>;
 }) {
   const { locale, code } = await params;
   // Shopify 改过 handle 的商品:旧 URL 发 308 到当前地址,而不是 404
@@ -98,8 +115,7 @@ export default async function ProductDetailPage({
   if (alias) permanentRedirect(publicPath(locale, `/products/${alias}`));
   // 实时拉取:标题/图片/价格/描述/库存/结算变体 ID 均为 Shopify 当前真实值,
 
-  // 价格按访客所在国家的市场币种返回(读 headers() → 本页按请求渲染)。
-  const country = pickCountry(await headers());
+  const { country, offerCountry } = await productMarket(code, searchParams);
   const result = await catalogResult(getLiveProductByCode(code, country));
   if (result.status === "unavailable")
     return (
@@ -271,6 +287,8 @@ export default async function ProductDetailPage({
             locale,
             siteUrl: env.SITE_URL,
             estimatedDelivery,
+            country,
+            offerCountry,
           })}
         />
       )}
@@ -345,6 +363,7 @@ export default async function ProductDetailPage({
               {!product.isUpcoming && (
                 <p className="font-display text-ink text-xl font-medium tabular-nums md:text-2xl">
                   {formatPrice(product.priceCents, product.currency, locale)}
+                  {offerCountry && <span className="ml-1 text-sm">{product.currency}</span>}
                 </p>
               )}
               {product.purchaseStatus?.kind !== "on-hold" &&
@@ -364,6 +383,7 @@ export default async function ProductDetailPage({
                 const actions = (
                   <div className="max-md:hidden">
                     <PurchaseActions
+                      offerCountry={offerCountry}
                       code={product.code}
                       isAvailable={product.isAvailable && Boolean(product.shopifyVariantId)}
                       isUpcoming={false}
@@ -536,6 +556,7 @@ export default async function ProductDetailPage({
           祖先链上不得有 overflow-hidden(方案 R3);`md:hidden` 保证桌面端不存在。 */}
       {!product.isUpcoming && (
         <StickyBuyBar
+          offerCountry={offerCountry}
           code={product.code}
           priceCents={product.priceCents}
           currency={product.currency}

@@ -200,7 +200,14 @@
       "next": "Next photo"
     },
     "upcomingNotice": "Revealing soon",
+    "offer": {
+      "confirm": "This price is for delivery to {country}. Confirm your destination to shop.",
+      "reviewBag": "This price is for delivery to {country}. Switching will update prices in your bag.",
+      "keep": "View {country} prices",
+      "switch": "Ship to {country}"
+    },
     "restocking": {
+      "backorder": "Backorders expected to ship {date}",
       "label": "Pre-order",
       "shippingHint": "May take longer to ship",
       "expectedDate": "Expected to ship {date}",

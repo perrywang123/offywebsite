@@ -10,6 +10,7 @@ import {
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MARKET_REVIEW_BAG, type MarketState, type MarketCountry } from "@/lib/market";
+import { withoutOfferCountry } from "@/lib/merchant-market";
 import { persistDestination } from "./client";
 
 interface MarketContextValue {
@@ -168,7 +169,10 @@ export function MarketProvider({
             /* Bag identities are still preserved in localStorage. */
           }
         }
-        reload();
+        const current = window.location.href;
+        const next = withoutOfferCountry(current);
+        if (next !== current) window.location.replace(next);
+        else reload();
       } catch (reason) {
         setError(
           reason instanceof Error && reason.message === "destination_not_saved"

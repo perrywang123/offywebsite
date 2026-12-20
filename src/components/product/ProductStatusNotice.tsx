@@ -4,10 +4,12 @@ import type { ProductPurchaseStatus } from "@/lib/catalog/purchase-status";
 export function ProductStatusNotice({
   status,
   compact = false,
+  explainBackorder = false,
   className = "",
 }: {
   status: ProductPurchaseStatus;
   compact?: boolean;
+  explainBackorder?: boolean;
   className?: string;
 }) {
   const t = useTranslations("product");
@@ -23,7 +25,14 @@ export function ProductStatusNotice({
       ...(compact ? {} : { year: "numeric" }),
     });
     const date = formatter.format(new Date(`${status.expectedShipDate}T00:00:00Z`));
-    hint = t(compact ? "restocking.shortDate" : "restocking.expectedDate", { date });
+    hint = t(
+      compact
+        ? "restocking.shortDate"
+        : explainBackorder
+          ? "restocking.backorder"
+          : "restocking.expectedDate",
+      { date },
+    );
   } else if (!compact) {
     hint = t(restocking ? "restocking.shippingHint" : "onHold.purchaseHint");
   }

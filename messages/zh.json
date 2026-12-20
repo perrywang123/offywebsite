@@ -200,7 +200,14 @@
       "next": "下一张"
     },
     "upcomingNotice": "即将揭晓，敬请期待",
+    "offer": {
+      "confirm": "当前为配送至 {country} 的价格，请确认配送目的地。",
+      "reviewBag": "当前为配送至 {country} 的价格，切换后购物袋中的价格将重新计算。",
+      "keep": "查看 {country} 价格",
+      "switch": "配送至 {country}"
+    },
     "restocking": {
+      "backorder": "补货订单预计 {date} 发货",
       "label": "预购",
       "shippingHint": "发货时间可能延长",
       "expectedDate": "预计 {date} 发货",

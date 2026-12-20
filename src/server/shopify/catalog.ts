@@ -111,7 +111,7 @@ function extendedItem(n: z.infer<typeof extendedSchema>): ShopifyCollectionProdu
   };
 }
 /** Follow every page. Missing/invalid pages fail the whole read instead of publishing a partial roster. */
-async function connection<T>(
+export async function connection<T>(
   schema: z.ZodType<T>,
   key: string,
   query: string,

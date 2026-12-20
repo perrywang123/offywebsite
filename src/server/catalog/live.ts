@@ -14,7 +14,7 @@ import {
   fetchShopifyProductsOutsideCollections,
   type ShopifyCollectionProductItem,
 } from "../shopify/catalog";
-import { fetchProductData } from "../shopify/products";
+import { fetchProductData, type ShopifyProductData } from "../shopify/products";
 import { CatalogUnavailableError, ShopifyCollectionNotFoundError } from "../shopify/storefront";
 
 const seriesHandles = seriesList.map((series) => series.shopifyHandle);
@@ -165,20 +165,24 @@ export const getLiveProductByCode = cache(
   async (code: string, country: string): Promise<Product | undefined> => {
     const data = await fetchProductData(code, fetch, country);
     if (data === null) return undefined;
-    const series =
-      seriesList.find((s) => data.collectionHandles.includes(s.shopifyHandle))?.slug ??
-      MERCH_SERIES_SLUG;
-    return {
-      ...toLiveProduct({ ...data, handle: code, image: null }, series, 0),
-      shopifyProductId: data.productId,
-      ...(data.collectionIds ? { shopifyCollectionIds: data.collectionIds } : {}),
-      ...(data.toteGift ? { toteGift: data.toteGift } : {}),
-      ...(data.estimatedDelivery ? { estimatedDelivery: data.estimatedDelivery } : {}),
-      ...(data.imageAlts ? { imageAlts: data.imageAlts } : {}),
-      ...(data.updatedAt ? { updatedAt: data.updatedAt } : {}),
-      description: { en: data.description, zh: data.description },
-      descriptionBlocks: { en: data.descriptionBlocks, zh: data.descriptionBlocks },
-      ...(data.seo ? { seo: data.seo } : {}),
-    };
+    return toLiveDetail(code, data);
   },
 );
+
+export function toLiveDetail(code: string, data: ShopifyProductData): Product {
+  const series =
+    seriesList.find((s) => data.collectionHandles.includes(s.shopifyHandle))?.slug ??
+    MERCH_SERIES_SLUG;
+  return {
+    ...toLiveProduct({ ...data, handle: code, image: null }, series, 0),
+    shopifyProductId: data.productId,
+    ...(data.collectionIds ? { shopifyCollectionIds: data.collectionIds } : {}),
+    ...(data.toteGift ? { toteGift: data.toteGift } : {}),
+    ...(data.estimatedDelivery ? { estimatedDelivery: data.estimatedDelivery } : {}),
+    ...(data.imageAlts ? { imageAlts: data.imageAlts } : {}),
+    ...(data.updatedAt ? { updatedAt: data.updatedAt } : {}),
+    description: { en: data.description, zh: data.description },
+    descriptionBlocks: { en: data.descriptionBlocks, zh: data.descriptionBlocks },
+    ...(data.seo ? { seo: data.seo } : {}),
+  };
+}

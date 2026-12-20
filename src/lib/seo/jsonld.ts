@@ -1,3 +1,7 @@
+import {
+  MERCHANT_COUNTRIES as PUBLISHED_SHIPPING_COUNTRIES,
+  type MerchantCountry,
+} from "@/lib/merchant-market";
 import type { Product } from "@/lib/catalog/types";
 import type { FaqBlock, FaqPart } from "@/lib/faq";
 import { faqParts } from "@/lib/faq";
@@ -18,19 +22,6 @@ import { cleanProductDescriptionText } from "./metadata";
 export const BRAND_NAME = "is.offy";
 export const ORGANIZATION_LEGAL_NAME = "Whimcore Cultural Creative Co., Limited";
 export const ORGANIZATION_SUPPORT_EMAIL = "contact@whimcoreofficial.com";
-
-/** Published shipping markets matching FAQ / cart disclosures. */
-const PUBLISHED_SHIPPING_COUNTRIES = [
-  "US",
-  "CA",
-  "GB",
-  "AU",
-  "NZ",
-  "SG",
-  "MY",
-  "TH",
-  "HK",
-] as const;
 
 /** 站点真实存在的品牌 logo(`Header` 也在用同一张图)。 */
 export const ORGANIZATION_LOGO_PATH = "/assets/brand/is-offy-logo.png";
@@ -55,6 +46,8 @@ export interface ProductJsonLdOptions {
   product: Product;
   locale: string;
   siteUrl: string;
+  country?: string;
+  offerCountry?: MerchantCountry;
   /** Verified in-stock delivery window (e.g. "10–15 calendar days") when shown on the PDP. */
   estimatedDelivery?: string;
 }
@@ -105,15 +98,17 @@ function parseDeliveryDayRange(window?: string): { min: number; max: number } | 
  *   Shopify CDN 原样)。
  * - `sku`:商家在 Shopify 后台维护的 variant SKU(`product.skuCode`),没有则
  *   整个字段省略 —— 不拿路由用的 handle 冒充 SKU。
- * - `availability`:实时上下架 / 预购(`PreOrder` + `availabilityStarts`) / 售罄(`OutOfStock`)。
+ * - `availability`:实时上下架 / 预购(`BackOrder` + `availabilityStarts`) / 售罄(`OutOfStock`)。
  * - `shippingDetails` & `hasMerchantReturnPolicy`:仅在正价付费商品输出已公开核验的
- *   全球 $15 USD 统一运费、真实时效（如有）与官方退换政策链接。
+ *   适用地区运费（美国按订单金额计费，交由 GMC 账户处理）、真实时效（如有）与官方退换政策链接。
  */
 export function productJsonLd({
   product,
   locale,
   siteUrl,
   estimatedDelivery,
+  country,
+  offerCountry,
 }: ProductJsonLdOptions): JsonLdObject {
   const url = absoluteUrl(siteUrl, publicPath(locale, `/products/${product.code}`));
   const name = localizedProductName(product, locale);
@@ -125,44 +120,45 @@ export function productJsonLd({
   const availability = !product.isAvailable
     ? "https://schema.org/OutOfStock"
     : restocking
-      ? "https://schema.org/PreOrder"
+      ? "https://schema.org/BackOrder"
       : "https://schema.org/InStock";
 
   const isPaidOrdinaryOffer = product.priceCents > 0 && !product.isQuoteOnly;
   const dayRange = !restocking ? parseDeliveryDayRange(estimatedDelivery) : undefined;
-  const shippingDetails = isPaidOrdinaryOffer
-    ? {
-        "@type": "OfferShippingDetails",
-        shippingRate: {
-          "@type": "MonetaryAmount",
-          value: "15.00",
-          currency: "USD",
-        },
-        shippingDestination: {
-          "@type": "DefinedRegion",
-          addressCountry: [...PUBLISHED_SHIPPING_COUNTRIES],
-        },
-        ...(dayRange
-          ? {
-              deliveryTime: {
-                "@type": "ShippingDeliveryTime",
-                handlingTime: {
-                  "@type": "QuantitativeValue",
-                  minValue: 1,
-                  maxValue: 3,
-                  unitCode: "DAY",
+  const shippingDetails =
+    isPaidOrdinaryOffer && country !== "US"
+      ? {
+          "@type": "OfferShippingDetails",
+          shippingRate: {
+            "@type": "MonetaryAmount",
+            value: "15.00",
+            currency: "USD",
+          },
+          shippingDestination: {
+            "@type": "DefinedRegion",
+            addressCountry: PUBLISHED_SHIPPING_COUNTRIES.filter((cc) => cc !== "US"),
+          },
+          ...(dayRange
+            ? {
+                deliveryTime: {
+                  "@type": "ShippingDeliveryTime",
+                  handlingTime: {
+                    "@type": "QuantitativeValue",
+                    minValue: 1,
+                    maxValue: 3,
+                    unitCode: "DAY",
+                  },
+                  transitTime: {
+                    "@type": "QuantitativeValue",
+                    minValue: Math.max(1, dayRange.min - 3),
+                    maxValue: Math.max(dayRange.min, dayRange.max - 1),
+                    unitCode: "DAY",
+                  },
                 },
-                transitTime: {
-                  "@type": "QuantitativeValue",
-                  minValue: Math.max(1, dayRange.min - 3),
-                  maxValue: Math.max(dayRange.min, dayRange.max - 1),
-                  unitCode: "DAY",
-                },
-              },
-            }
-          : {}),
-      }
-    : undefined;
+              }
+            : {}),
+        }
+      : undefined;
 
   const returnPolicy = isPaidOrdinaryOffer
     ? {
@@ -187,7 +183,7 @@ export function productJsonLd({
     brand: { "@type": "Brand", name: BRAND_NAME },
     offers: {
       "@type": "Offer",
-      url,
+      url: offerCountry ? url + "?country=" + offerCountry : url,
       // 两位小数是 Schema.org price 的通用写法;金额来自当前市场币种。
       price: (product.priceCents / 100).toFixed(2),
       priceCurrency: product.currency,

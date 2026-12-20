@@ -217,3 +217,15 @@ it("does not interrupt an open destination selector", async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
 });
+
+it("drops only the temporary offer after a successful manual destination change", async () => {
+  const { withoutOfferCountry } = await import("@/lib/merchant-market");
+  expect(
+    withoutOfferCountry(
+      "https://isoffy.com/products/mint?country=US&utm_source=google&series=one#view",
+    ),
+  ).toBe("https://isoffy.com/products/mint?utm_source=google&series=one#view");
+  expect(withoutOfferCountry("https://isoffy.com/cart?country=US")).toBe(
+    "https://isoffy.com/cart?country=US",
+  );
+});

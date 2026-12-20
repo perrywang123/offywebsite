@@ -23,6 +23,7 @@ import { formatPrice } from "@/lib/pricing";
  */
 export function StickyBuyBar({
   code,
+  offerCountry,
   priceCents,
   currency,
   locale,
@@ -62,6 +63,7 @@ export function StickyBuyBar({
             )}
             <PurchaseActions
               code={code}
+              offerCountry={offerCountry}
               isAvailable={isAvailable}
               isUpcoming={isUpcoming}
               purchaseStatus={purchaseStatus}

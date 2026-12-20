@@ -41,7 +41,7 @@ const PRODUCT: Product = {
 const offersOf = (ld: Record<string, unknown>) => ld.offers as Record<string, unknown>;
 
 describe("productJsonLd", () => {
-  it("links a stable product URL, seller, verified worldwide shipping and truthful return policy without inventing reviews", () => {
+  it("links a stable product URL, seller, applicable shipping and truthful return policy without inventing reviews", () => {
     const ld = productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE });
     expect(ld).toMatchObject({
       "@id": `${SITE}/products/black-pearl#product`,
@@ -62,7 +62,7 @@ describe("productJsonLd", () => {
     });
   });
 
-  it("emits PreOrder availability and availabilityStarts for purchasable restocking products", () => {
+  it("emits BackOrder availability and availabilityStarts for purchasable restocking products", () => {
     const ld = productJsonLd({
       product: {
         ...PRODUCT,
@@ -73,7 +73,7 @@ describe("productJsonLd", () => {
       siteUrl: SITE,
     });
     expect(offersOf(ld)).toMatchObject({
-      availability: "https://schema.org/PreOrder",
+      availability: "https://schema.org/BackOrder",
       availabilityStarts: "2027-01-07",
     });
 
@@ -82,7 +82,7 @@ describe("productJsonLd", () => {
       locale: "en",
       siteUrl: SITE,
     });
-    expect(offersOf(undated).availability).toBe("https://schema.org/PreOrder");
+    expect(offersOf(undated).availability).toBe("https://schema.org/BackOrder");
     expect(offersOf(undated)).not.toHaveProperty("availabilityStarts");
   });
 
@@ -377,5 +377,14 @@ describe("collectionPageJsonLd", () => {
         ],
       },
     });
+  });
+});
+
+it("leaves US order-value shipping to the account rules on all offers", () => {
+  const ld = (country: string) =>
+    offersOf(productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE, country }));
+  expect(ld("US")).not.toHaveProperty("shippingDetails");
+  expect(ld("GB").shippingDetails).toMatchObject({
+    shippingDestination: { addressCountry: expect.not.arrayContaining(["US"]) },
   });
 });

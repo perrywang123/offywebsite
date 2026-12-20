@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   startCheckout: vi.fn(),
   add: vi.fn(),
   savedQuantity: 0,
+  save: vi.fn(),
 }));
 vi.mock("next-intl", () => ({
   useLocale: () => "en",
@@ -105,4 +106,24 @@ it("disables both actions when sold out and omits actions for upcoming", () => {
   rerender(<PurchaseActions {...props} purchaseStatus={{ kind: "restocking" }} isUpcoming />);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.queryByText("restocking.label")).not.toBeInTheDocument();
+});
+
+vi.mock("@/components/market/MarketProvider", () => ({
+  useOptionalMarket: () => ({ state: { country: "CA" }, ready: true, save: state.save }),
+}));
+it("asks before changing the destination and repricing an existing bag on a different country offer", () => {
+  state.savedQuantity = 1;
+  render(<PurchaseActions {...props} offerCountry="US" />);
+  expect(screen.queryByRole("button", { name: "buyNow" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "addToBag" })).toBeNull();
+  expect(state.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "offer.switch" }));
+  expect(state.save).toHaveBeenCalledWith("US", true);
+  expect(state.startCheckout).not.toHaveBeenCalled();
+  expect(state.add).not.toHaveBeenCalled();
+});
+it("keeps normal checkout on matching market offers", () => {
+  render(<PurchaseActions {...props} offerCountry="CA" />);
+  fireEvent.click(screen.getByRole("button", { name: "buyNow" }));
+  expect(state.startCheckout).toHaveBeenCalledWith([{ code: "current", quantity: 1 }]);
 });

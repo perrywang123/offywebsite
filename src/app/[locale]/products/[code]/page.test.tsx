@@ -34,6 +34,7 @@ const pdpState = vi.hoisted(() => ({
   shopifyUnavailable: false,
   siblings: null as Product[] | null,
   requestedSeries: [] as string[],
+  countries: [] as string[],
   detailContent: undefined as ProductDetailContent | undefined,
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -165,7 +166,8 @@ const SERIES: Series[] = [
 ];
 
 vi.mock("@/server/catalog/live", () => ({
-  getLiveProductByCode: async () => {
+  getLiveProductByCode: async (_code: string, country: string) => {
+    pdpState.countries.push(country);
     if (pdpState.shopifyUnavailable) throw new Error("Storefront unavailable");
     return pdpState.product === null ? undefined : (pdpState.product ?? CURRENT);
   },
@@ -197,6 +199,7 @@ import ProductDetailPage, { generateMetadata } from "./page";
 
 beforeEach(() => {
   pdpState.requestedSeries = [];
+  pdpState.countries = [];
   pdpState.detailContent = undefined;
 });
 
@@ -490,6 +493,7 @@ describe("PDP · JSON-LD(Product + BreadcrumbList)", () => {
       sku: "OFFY-LP-01",
       brand: { "@type": "Brand", name: "is.offy" },
     });
+    expect(ld.offers).not.toHaveProperty("shippingDetails");
     expect(ld.image).toEqual(CURRENT.images.map((image) => `${SITE_URL}${image}`));
     expect(ld.offers).toMatchObject({
       "@type": "Offer",
@@ -499,10 +503,6 @@ describe("PDP · JSON-LD(Product + BreadcrumbList)", () => {
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@id": `${SITE_URL}/#organization` },
-      shippingDetails: {
-        "@type": "OfferShippingDetails",
-        shippingRate: { "@type": "MonetaryAmount", value: "15.00", currency: "USD" },
-      },
       hasMerchantReturnPolicy: {
         "@type": "MerchantReturnPolicy",
         returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
@@ -972,14 +972,14 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
     expect(extLink?.getAttribute("target")).toBe("_blank");
   });
 
-  it("emits PreOrder JSON-LD on purchasable restocking products and BreadcrumbList on order gift PDPs", async () => {
+  it("emits BackOrder JSON-LD on purchasable restocking products and BreadcrumbList on order gift PDPs", async () => {
     pdpState.product = {
       ...IN_STOCK,
       purchaseStatus: { kind: "restocking", expectedShipDate: "2027-01-07" },
     };
     const { container, unmount } = await renderPdp("en", IN_STOCK.code);
     expect(jsonLdOfType(container, "Product").offers).toMatchObject({
-      availability: "https://schema.org/PreOrder",
+      availability: "https://schema.org/BackOrder",
       availabilityStarts: "2027-01-07",
     });
     unmount();
@@ -1034,4 +1034,45 @@ it("ignores unrelated collection hints", async () => {
     searchParams: Promise.resolve({ series: "featured" }),
   });
   expect(pdpState.requestedSeries).toEqual(["playful-life"]);
+});
+
+it.each([
+  ["gb", "GB"],
+  ["XX", "US"],
+  [["CA", "HK"], "US"],
+] as const)(
+  "uses the same market in metadata and the visible offer for %s",
+  async (input, expected) => {
+    const country = typeof input === "string" ? input : [...input];
+    const props = {
+      params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+      searchParams: Promise.resolve({ country }),
+    };
+    const meta = await generateMetadata(props);
+    expect(meta.alternates?.canonical).toBe("/products/" + CURRENT.code);
+    expect(meta.openGraph?.url).toBe("/products/" + CURRENT.code);
+    const { container } = render(await ProductDetailPage(props));
+    expect(pdpState.countries).toEqual([expected, expected]);
+    const ld = jsonLdOfType(container, "Product");
+    expect(ld.offers).toMatchObject({
+      url: SITE_URL + "/products/" + CURRENT.code + (expected === "GB" ? "?country=GB" : ""),
+    });
+  },
+);
+
+it("pairs a single backorder date with the existing badge on merchant landings", async () => {
+  pdpState.product = {
+    ...CURRENT,
+    shopifyVariantId: "gid://shopify/ProductVariant/123",
+    purchaseStatus: { kind: "restocking", expectedShipDate: "2027-01-07" },
+  };
+  const ui = await ProductDetailPage({
+    params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+    searchParams: Promise.resolve({ country: "US" }),
+  });
+  render(ui);
+  const mobile = within(screen.getByTestId("pdp-buybar"));
+  expect(mobile.getByText("Pre-order")).toBeVisible();
+  expect(mobile.getByText("Backorders expected to ship Jan 7, 2027")).toBeVisible();
+  expect(mobile.getAllByText(/Jan 7/)).toHaveLength(1);
 });

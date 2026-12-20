@@ -90,7 +90,9 @@ const productSchema = z.object({
     .nullable(),
 });
 
-function toteStyles(p: NonNullable<z.infer<typeof productSchema>["product"]>): ToteGiftStyles {
+export const productNodeSchema = productSchema.shape.product.unwrap();
+
+function toteStyles(p: z.infer<typeof productNodeSchema>): ToteGiftStyles {
   const option = p.options?.[0];
   if (
     p.options?.length !== 1 ||
@@ -172,6 +174,15 @@ export async function fetchProductData(
   );
   const p = data.product;
   if (p === null) return null;
+  return mapShopifyProduct(p, handle);
+}
+
+export function mapShopifyProduct(
+  p: z.infer<typeof productNodeSchema>,
+  handle: string,
+): ShopifyProductData {
+  const isToteGift = handle === TOTE_GIFT_CODE;
+  const isSwanGift = handle === SWAN_QUEEN_GIFT_CODE;
   const variant = p.variants.nodes[0];
   const releaseAt = readReleaseDate(p);
   const maxQuantityPerOrder = readPurchaseLimit(p.tags);
