@@ -21,4 +21,16 @@ describe("metadata icon routing", () => {
     middleware(new NextRequest("https://isoffy.com/products"));
     expect(intl).toHaveBeenCalledOnce();
   });
+
+  it("permanently redirects legacy /en and /en/* paths with 308 while preserving query parameters", () => {
+    const rootRes = middleware(new NextRequest("https://isoffy.com/en"));
+    expect(rootRes.status).toBe(308);
+    expect(rootRes.headers.get("location")).toBe("https://isoffy.com/");
+    expect(intl).not.toHaveBeenCalled();
+
+    const subRes = middleware(new NextRequest("https://isoffy.com/en/products?ref=ig"));
+    expect(subRes.status).toBe(308);
+    expect(subRes.headers.get("location")).toBe("https://isoffy.com/products?ref=ig");
+    expect(intl).not.toHaveBeenCalled();
+  });
 });

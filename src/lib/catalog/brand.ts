@@ -2,8 +2,8 @@
 /** 更多新品,敬请期待 —— 时尚包挂系列预告(发布时间以 INS 为准)。 */
 export const teaserSeries = {
   name: { zh: "时尚包挂系列", en: "Fashionable Bag Charm Collection" },
-  /** 详情页 hero 超大英文标题(设计稿连写两行)。 */
-  titleEn: "FASHIONABLEBAG CHARM COLLECTION",
+  /** 详情页 hero 超大英文标题(语义保留完整词距,页面按词分两行展示)。 */
+  titleEn: "FASHIONABLE BAG CHARM COLLECTION",
   // 2026 首页文案表第 24 行:无对应中文原文,中英两版均使用英文原文。
   note: {
     zh: "Follow @is.offy on Instagram for drop dates.",

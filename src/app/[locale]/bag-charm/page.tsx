@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata, searchCopy } from "@/lib/seo/metadata";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { teaserSeries } from "@/lib/catalog";
 import { Reveal } from "@/components/Reveal";
 import { TeaserProductGrid } from "./TeaserProductGrid";
@@ -38,8 +39,10 @@ export default async function BagCharmTeaserPage({
 }) {
   const { locale } = await params;
   const t = await getTranslations("home");
-  const [titleLine1, ...titleRest] = teaserSeries.titleEn.split(" ");
-  const titleLine2 = titleRest.join(" ");
+  const words = teaserSeries.titleEn.split(/\s+/);
+  const splitIndex = words.length > 2 ? 2 : 1;
+  const titleLine1 = words.slice(0, splitIndex).join(" ");
+  const titleLine2 = words.slice(splitIndex).join(" ");
   const seriesName = locale === "zh" ? teaserSeries.name.zh : teaserSeries.name.en;
 
   return (
@@ -57,8 +60,7 @@ export default async function BagCharmTeaserPage({
               横向溢出(实测 scrollWidth 332)。9.6vw 在 375px 上正好 36px,更窄才收缩。
               `lg:` 保留改动前的 clamp(30px,4.2vw,60px) —— ≥1024px 的表现一律不变。 */}
           <h1 className="font-display text-[clamp(30px,9.6vw,36px)] leading-[1.02] font-semibold tracking-tight uppercase md:text-5xl lg:text-[clamp(30px,4.2vw,60px)]">
-            {titleLine1}
-            <br />
+            {titleLine1} <br />
             {titleLine2}
           </h1>
         </Reveal>
@@ -103,9 +105,14 @@ export default async function BagCharmTeaserPage({
 
       {/* ============ 标题区 ============ */}
       <section className="container-site pt-10 md:pt-14">
-        <Reveal>
-          <h2 className="text-ink text-xl font-bold">{seriesName}</h2>
-          <p className="text-ink-soft mt-1 text-sm">{t("comingSub")}</p>
+        <Reveal className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-ink text-xl font-bold">{seriesName}</h2>
+            <p className="text-ink-soft mt-1 text-sm">{t("comingSub")}</p>
+          </div>
+          <Link href="/products" className="focus-ring link-line tap-target text-sm lg:min-h-0">
+            {t("editViewAll")} →
+          </Link>
         </Reveal>
       </section>
 

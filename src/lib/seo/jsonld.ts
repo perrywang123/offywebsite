@@ -2,6 +2,7 @@ import type { Product } from "@/lib/catalog/types";
 import type { FaqBlock, FaqPart } from "@/lib/faq";
 import { faqParts } from "@/lib/faq";
 import { publicPath } from "@/i18n/routing";
+import { cleanProductDescriptionText } from "./metadata";
 
 /**
  * Schema.org JSON-LD 构造器(纯函数,无 DOM、无请求)。
@@ -15,6 +16,21 @@ import { publicPath } from "@/i18n/routing";
  */
 
 export const BRAND_NAME = "is.offy";
+export const ORGANIZATION_LEGAL_NAME = "Whimcore Cultural Creative Co., Limited";
+export const ORGANIZATION_SUPPORT_EMAIL = "contact@whimcoreofficial.com";
+
+/** Published shipping markets matching FAQ / cart disclosures. */
+const PUBLISHED_SHIPPING_COUNTRIES = [
+  "US",
+  "CA",
+  "GB",
+  "AU",
+  "NZ",
+  "SG",
+  "MY",
+  "TH",
+  "HK",
+] as const;
 
 /** 站点真实存在的品牌 logo(`Header` 也在用同一张图)。 */
 export const ORGANIZATION_LOGO_PATH = "/assets/brand/is-offy-logo.png";
@@ -39,6 +55,17 @@ export interface ProductJsonLdOptions {
   product: Product;
   locale: string;
   siteUrl: string;
+  /** Verified in-stock delivery window (e.g. "10–15 calendar days") when shown on the PDP. */
+  estimatedDelivery?: string;
+}
+
+export interface CollectionPageJsonLdOptions {
+  name: string;
+  description: string;
+  path: string;
+  products: readonly Pick<Product, "code" | "name" | "images">[];
+  locale: string;
+  siteUrl: string;
 }
 
 /** 去掉末尾斜杠,避免 `https://isoffy.com//products` 这类双斜杠。 */
@@ -60,27 +87,15 @@ function localizedProductName(product: Product, locale: string): string {
   return name || product.code;
 }
 
-/**
- * 商品的纯文本描述。展示页优先渲染 `descriptionBlocks`(Shopify
- * descriptionHtml 的段落化结果),所以当 Shopify 只返回结构化段落、没给
- * 纯文本 `description` 时,用块文本拼接而不是留下空字段。
- */
-function localizedProductDescription(product: Product, locale: string, fallback: string): string {
-  const description =
-    locale === "zh" ? product.description.zh || product.description.en : product.description.en;
-  if (description.trim()) return description;
-
-  const blocks =
-    locale === "zh"
-      ? product.descriptionBlocks?.zh?.length
-        ? product.descriptionBlocks.zh
-        : product.descriptionBlocks?.en
-      : product.descriptionBlocks?.en;
-  const fromBlocks = blocks
-    ?.map((block) => block.text)
-    .join("\n")
-    .trim();
-  return fromBlocks || fallback;
+function parseDeliveryDayRange(window?: string): { min: number; max: number } | undefined {
+  if (!window) return undefined;
+  const match =
+    /(\d{1,3})\s*[-–—]\s*(\d{1,3})\s+(?:(?:calendar|business|working)\s+)?days?\b/i.exec(window);
+  if (!match) return undefined;
+  const min = Number(match[1]);
+  const max = Number(match[2]);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return undefined;
+  return { min, max };
 }
 
 /**
@@ -90,12 +105,73 @@ function localizedProductDescription(product: Product, locale: string, fallback:
  *   Shopify CDN 原样)。
  * - `sku`:商家在 Shopify 后台维护的 variant SKU(`product.skuCode`),没有则
  *   整个字段省略 —— 不拿路由用的 handle 冒充 SKU。
- * - `availability`:实时上下架;`itemCondition` 固定 NewCondition。
+ * - `availability`:实时上下架 / 预购(`PreOrder` + `availabilityStarts`) / 售罄(`OutOfStock`)。
+ * - `shippingDetails` & `hasMerchantReturnPolicy`:仅在正价付费商品输出已公开核验的
+ *   全球 $15 USD 统一运费、真实时效（如有）与官方退换政策链接。
  */
-export function productJsonLd({ product, locale, siteUrl }: ProductJsonLdOptions): JsonLdObject {
+export function productJsonLd({
+  product,
+  locale,
+  siteUrl,
+  estimatedDelivery,
+}: ProductJsonLdOptions): JsonLdObject {
   const url = absoluteUrl(siteUrl, publicPath(locale, `/products/${product.code}`));
   const name = localizedProductName(product, locale);
   const sku = product.skuCode?.trim();
+  const restocking =
+    product.isAvailable && product.purchaseStatus?.kind === "restocking"
+      ? product.purchaseStatus
+      : undefined;
+  const availability = !product.isAvailable
+    ? "https://schema.org/OutOfStock"
+    : restocking
+      ? "https://schema.org/PreOrder"
+      : "https://schema.org/InStock";
+
+  const isPaidOrdinaryOffer = product.priceCents > 0 && !product.isQuoteOnly;
+  const dayRange = !restocking ? parseDeliveryDayRange(estimatedDelivery) : undefined;
+  const shippingDetails = isPaidOrdinaryOffer
+    ? {
+        "@type": "OfferShippingDetails",
+        shippingRate: {
+          "@type": "MonetaryAmount",
+          value: "15.00",
+          currency: "USD",
+        },
+        shippingDestination: {
+          "@type": "DefinedRegion",
+          addressCountry: [...PUBLISHED_SHIPPING_COUNTRIES],
+        },
+        ...(dayRange
+          ? {
+              deliveryTime: {
+                "@type": "ShippingDeliveryTime",
+                handlingTime: {
+                  "@type": "QuantitativeValue",
+                  minValue: 1,
+                  maxValue: 3,
+                  unitCode: "DAY",
+                },
+                transitTime: {
+                  "@type": "QuantitativeValue",
+                  minValue: Math.max(1, dayRange.min - 3),
+                  maxValue: Math.max(dayRange.min, dayRange.max - 1),
+                  unitCode: "DAY",
+                },
+              },
+            }
+          : {}),
+      }
+    : undefined;
+
+  const returnPolicy = isPaidOrdinaryOffer
+    ? {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: [...PUBLISHED_SHIPPING_COUNTRIES],
+        returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+        merchantReturnLink: absoluteUrl(siteUrl, publicPath(locale, "/policies/returns")),
+      }
+    : undefined;
 
   return {
     "@context": "https://schema.org",
@@ -106,7 +182,7 @@ export function productJsonLd({ product, locale, siteUrl }: ProductJsonLdOptions
     image: product.images
       .filter((image) => image.trim() !== "")
       .map((image) => absoluteUrl(siteUrl, image)),
-    description: localizedProductDescription(product, locale, name),
+    description: cleanProductDescriptionText(product, locale, "\n"),
     ...(sku ? { sku } : {}),
     brand: { "@type": "Brand", name: BRAND_NAME },
     offers: {
@@ -115,11 +191,50 @@ export function productJsonLd({ product, locale, siteUrl }: ProductJsonLdOptions
       // 两位小数是 Schema.org price 的通用写法;金额来自当前市场币种。
       price: (product.priceCents / 100).toFixed(2),
       priceCurrency: product.currency,
-      availability: product.isAvailable
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
+      availability,
+      ...(restocking?.expectedShipDate ? { availabilityStarts: restocking.expectedShipDate } : {}),
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@id": absoluteUrl(siteUrl, "/#organization") },
+      ...(shippingDetails ? { shippingDetails } : {}),
+      ...(returnPolicy ? { hasMerchantReturnPolicy: returnPolicy } : {}),
+    },
+  };
+}
+
+/** 列表页 / 系列页的 CollectionPage + ItemList 结构化数据。 */
+export function collectionPageJsonLd({
+  name,
+  description,
+  path,
+  products,
+  locale,
+  siteUrl,
+}: CollectionPageJsonLdOptions): JsonLdObject {
+  const url = absoluteUrl(siteUrl, publicPath(locale, path));
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${url}#collection`,
+    url,
+    name,
+    description,
+    isPartOf: { "@id": absoluteUrl(siteUrl, "/#website") },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: products.length,
+      itemListElement: products.map((product, index) => {
+        const productName =
+          (locale === "zh" ? product.name?.zh || product.name?.en : product.name?.en) ||
+          product.code;
+        const firstImage = product.images?.find((img) => img.trim() !== "");
+        return {
+          "@type": "ListItem",
+          position: index + 1,
+          url: absoluteUrl(siteUrl, publicPath(locale, `/products/${product.code}`)),
+          name: productName,
+          ...(firstImage ? { image: absoluteUrl(siteUrl, firstImage) } : {}),
+        };
+      }),
     },
   };
 }
@@ -148,9 +263,16 @@ export function organizationJsonLd(siteUrl: string): JsonLdObject {
     "@type": "Organization",
     "@id": absoluteUrl(siteUrl, "/#organization"),
     name: BRAND_NAME,
+    legalName: ORGANIZATION_LEGAL_NAME,
     alternateName: ["OFFY", "isoffy"],
+    description: "Original designer plush bag charms and collectible art toys by WHIMCORE.",
     url: siteOrigin(siteUrl),
     logo: absoluteUrl(siteUrl, ORGANIZATION_LOGO_PATH),
+    contactPoint: {
+      "@type": "ContactPoint",
+      email: ORGANIZATION_SUPPORT_EMAIL,
+      contactType: "customer support",
+    },
     sameAs: [...ORGANIZATION_SAME_AS],
   };
 }
@@ -180,7 +302,7 @@ function faqAnswerText(blocks: readonly FaqBlock[]): string {
   return blocks.map((block) => block.map((segment) => segment.text).join("")).join("\n");
 }
 
-/** `/faq` 的 FAQPage:三个部分拉平成 10 条 Question(保持文档顺序)。 */
+/** `/faq` 的 FAQPage:三个部分拉平成 11 条 Question(保持文档顺序)。 */
 export function faqJsonLd(parts: readonly FaqPart[] = faqParts): JsonLdObject {
   return {
     "@context": "https://schema.org",

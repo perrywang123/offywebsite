@@ -1,15 +1,30 @@
 import { sitemapEntries } from "@/server/catalog/sitemap";
+
 export const dynamic = "force-dynamic";
+
 function xml(s: string) {
   return s.replace(
     /[<>&"']/g,
     (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!,
   );
 }
+
 export async function GET() {
   try {
     const entries = await sitemapEntries();
-    const body = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.map((e) => `<url><loc>${xml(e.url)}</loc></url>`).join("")}</urlset>`;
+    const body =
+      `<?xml version="1.0" encoding="UTF-8"?>` +
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` +
+      entries
+        .map((e) => {
+          const lastmod = e.lastModified ? `<lastmod>${xml(e.lastModified)}</lastmod>` : "";
+          const image = e.image
+            ? `<image:image><image:loc>${xml(e.image)}</image:loc>${e.imageTitle ? `<image:title>${xml(e.imageTitle)}</image:title>` : ""}</image:image>`
+            : "";
+          return `<url><loc>${xml(e.url)}</loc>${lastmod}${image}</url>`;
+        })
+        .join("") +
+      `</urlset>`;
     return new Response(body, {
       headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "no-store" },
     });

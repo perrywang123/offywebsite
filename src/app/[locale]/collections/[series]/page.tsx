@@ -17,7 +17,7 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { CategoryTabs } from "@/components/layout/CategoryTabs";
 import { Reveal } from "@/components/Reveal";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { breadcrumbJsonLd } from "@/lib/seo/jsonld";
+import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/seo/jsonld";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +109,14 @@ export default async function SeriesPage({
     ],
     env.SITE_URL,
   );
+  const collectionLd = collectionPageJsonLd({
+    name,
+    description: seriesSearchCopy(series).description,
+    path: `/collections/${series.slug}`,
+    products,
+    locale,
+    siteUrl: env.SITE_URL,
+  });
 
   return (
     <>
@@ -151,6 +159,7 @@ export default async function SeriesPage({
         </Reveal>
         <ProductGrid products={products} locale={locale} density="series" series={series.slug} />
       </section>
+      <JsonLd data={collectionLd} />
     </>
   );
 }

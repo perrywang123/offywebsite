@@ -66,7 +66,9 @@ describe("homepage looks presentation", () => {
         labels={labels}
       />,
     );
-    expect(screen.getByRole("img", { name: "Test look" }).closest("a")).toBeNull();
+    expect(
+      screen.getByRole("img", { name: "Test look – OFFY plush bag charm" }).closest("a"),
+    ).toBeNull();
     expect(screen.getByRole("link", { name: "Test look" })).toHaveAttribute(
       "href",
       "/products/sold",

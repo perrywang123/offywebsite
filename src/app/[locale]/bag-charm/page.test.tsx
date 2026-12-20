@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
@@ -40,7 +41,7 @@ vi.mock("next/image", () => ({
   ),
 }));
 
-import { generateMetadata } from "./page";
+import BagCharmTeaserPage, { generateMetadata } from "./page";
 
 const meta = () => generateMetadata({ params: Promise.resolve({ locale: "en" }) });
 
@@ -55,5 +56,14 @@ describe("/bag-charm metadata · self-canonical", () => {
     expect(result.title).toEqual({ absolute: "Upcoming OFFY Bag Charm Collection | is.offy" });
     expect(result.description).toContain("upcoming bag charm collection");
     expect(result.openGraph).toMatchObject({ url: "/bag-charm" });
+  });
+
+  it("renders properly spaced heading copy and links shoppers to purchasable plush bag charms", async () => {
+    render(await BagCharmTeaserPage({ params: Promise.resolve({ locale: "en" }) }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /FASHIONABLE BAG\s+CHARM COLLECTION/,
+    );
+    const shopLink = screen.getByRole("link", { name: /shop all/i });
+    expect(shopLink).toHaveAttribute("href", "/products");
   });
 });

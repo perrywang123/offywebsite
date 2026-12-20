@@ -31,11 +31,24 @@ export async function ProductGrid({
 
   return (
     <div className={gridCls}>
-      {products.map((product, i) => (
-        <Reveal key={product.code} delay={Math.min(i, 5) * 60}>
-          <ProductCard product={product} locale={locale} sizes={sizes} series={series} />
-        </Reveal>
-      ))}
+      {products.map((product, i) => {
+        const card = (
+          <ProductCard
+            product={product}
+            locale={locale}
+            sizes={sizes}
+            series={series}
+            priority={i < 2}
+          />
+        );
+        return i < 4 ? (
+          <div key={product.code}>{card}</div>
+        ) : (
+          <Reveal key={product.code} delay={Math.min(i - 4, 5) * 60}>
+            {card}
+          </Reveal>
+        );
+      })}
     </div>
   );
 }

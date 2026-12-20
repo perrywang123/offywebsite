@@ -6,10 +6,10 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      // 英文站无前缀:`/checkout`、`/cart` 就是真实地址。
-      // 旧的 `/en/checkout`、`/zh/checkout` 已由 middleware 308 收敛到这里,
-      // 不需要单独列(它们不产生可索引的 200 页面)。
-      disallow: ["/api/", "/checkout", "/cart"],
+      // 英文站无前缀:`/checkout`、`/cart` 就是真实地址;
+      // 同时屏蔽内部 KOL 跳转短链(`/r/`)、折扣跳转(`/discount/`)与内部代理路径(`/__shopify/`),
+      // 避免浪费爬虫抓取预算。
+      disallow: ["/api/", "/checkout", "/cart", "/r/", "/discount/", "/__shopify/"],
     },
     sitemap: `${env.SITE_URL}/sitemap.xml`,
   };

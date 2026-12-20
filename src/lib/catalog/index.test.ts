@@ -3,7 +3,7 @@ import { teaserSeries } from "./index";
 describe("teaserSeries (fashionable bag charm, upcoming)", () => {
   it("exposes hero image + English display title", () => {
     expect(teaserSeries.heroImage).toBeTruthy();
-    expect(teaserSeries.titleEn).toBe("FASHIONABLEBAG CHARM COLLECTION");
+    expect(teaserSeries.titleEn).toBe("FASHIONABLE BAG CHARM COLLECTION");
   });
 
   it("exposes 6 teaser items coded WCOFFY-XXX01..06 with images", () => {

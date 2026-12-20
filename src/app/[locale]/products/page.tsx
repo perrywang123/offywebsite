@@ -6,10 +6,13 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { pageMetadata, searchCopy } from "@/lib/seo/metadata";
+import { collectionPageJsonLd } from "@/lib/seo/jsonld";
+import { env } from "@/lib/env";
 import { pickCountry } from "@/lib/geo";
 import { getLiveProducts, getLiveSeriesList } from "@/server/catalog/live";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { CategoryTabs } from "@/components/layout/CategoryTabs";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
 
@@ -57,9 +60,19 @@ export default async function ProductsPage({ params }: { params: Promise<{ local
       </div>
     );
   const [products, series] = result.data;
+  const ordered = prioritize(products, publishedPriority());
+  const collectionLd = collectionPageJsonLd({
+    name: "Plush Bag Charms",
+    description: searchCopy["/products"].description,
+    path: "/products",
+    products: ordered,
+    locale,
+    siteUrl: env.SITE_URL,
+  });
 
   return (
     <>
+      <JsonLd data={collectionLd} />
       <CategoryTabs series={series} active={undefined} locale={locale} />
       {/* 版心/节奏统一(方案 §1.2:9 个页面根容器一句替换);`lg:py-12` 保留改动前
           的 48px,只有窄屏与 768–1023 变。 */}
@@ -72,7 +85,7 @@ export default async function ProductsPage({ params }: { params: Promise<{ local
           <p className="text-ink-soft mt-2 max-w-[65ch]">{searchCopy["/products"].description}</p>
         </header>
 
-        <ProductGrid products={prioritize(products, publishedPriority())} locale={locale} />
+        <ProductGrid products={ordered} locale={locale} />
       </div>
     </>
   );

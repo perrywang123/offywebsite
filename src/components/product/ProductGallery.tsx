@@ -3,14 +3,14 @@
 import Image from "next/image";
 import { useSwipeRail } from "@/hooks/useSwipeRail";
 
-type Props = { images: string[]; alt: string; sizes: string };
+type Props = { images: string[]; alt: string; imageAlts?: string[]; sizes: string };
 
 /** A new image set mounts a fresh rail, without carrying a previous product's selection/gesture. */
 export function ProductGallery(props: Props) {
   return <GalleryRail key={JSON.stringify([props.alt, props.images])} {...props} />;
 }
 
-function GalleryRail({ images, alt, sizes }: Props) {
+function GalleryRail({ images, alt, imageAlts, sizes }: Props) {
   const rail = useSwipeRail(images.length);
   if (!images.length)
     return (
@@ -74,7 +74,7 @@ function GalleryRail({ images, alt, sizes }: Props) {
             >
               <Image
                 src={src}
-                alt={i === rail.active ? alt : ""}
+                alt={i === rail.active ? imageAlts?.[i] || alt : ""}
                 fill
                 priority={i === 0}
                 sizes={sizes}

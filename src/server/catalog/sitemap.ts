@@ -1,26 +1,49 @@
-import type { MetadataRoute } from "next";
 import { env } from "@/lib/env";
 import { publicPath, routing } from "@/i18n/routing";
-import { getLiveProducts, getLiveSeriesList } from "@/server/catalog/live";
+import { isDraftProductHandle } from "@/lib/seo/metadata";
+import { getLiveSeriesList } from "@/server/catalog/live";
 import { POLICY_HANDLES } from "@/server/catalog/policies";
+import { targetMarkets } from "@/server/catalog/regional";
+import { listShopifyProducts, type ShopifyListItem } from "@/server/shopify/catalog";
+
+export interface SitemapEntry {
+  url: string;
+  lastModified?: string;
+  image?: string;
+  imageTitle?: string;
+  alternates?: { languages: Record<string, string> };
+}
 
 /**
- * 全站 sitemap:静态路由 + 当前 Shopify 实时在售商品详情 + 系列页。
+ * 全站 sitemap:静态路由 + 核心目标市场去重后的 Shopify 在架商品 + 可见系列页。
  *
- * URL 一律由 `publicPath` 生成 —— 英文是默认语言且 `localePrefix: "as-needed"`,
- * 所以输出的是无前缀地址(`https://isoffy.com/products`),不会再出现 `/en/...`
- * 或 `/zh/...`(后者已从 routing 的 locales 移除,不该出现在 sitemap 里)。
- * 语言列表也来自 `routing.locales`,恢复中文时这里自动跟着变。
+ * - URL 一律由 `publicPath` 生成(无 `/en`、`/zh` 前缀)。
+ * - 每个目标市场使用单次扁平 `listShopifyProducts` 查询(4 次请求替代 20 次),
+ *   主市场失败时 fail-closed 抛错(route 返回 503),次市场抖动优雅降级。
+ * - 自动排除 `untitled-*` 内部草稿/达人占位链接,并附带真实 `updatedAt` 与主图。
  */
-export async function sitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  const base = env.SITE_URL;
+export async function sitemapEntries(): Promise<SitemapEntry[]> {
+  const base = env.SITE_URL.replace(/\/+$/, "");
+  const primary = env.SHOPIFY_MARKET_COUNTRY.trim().toUpperCase() || "US";
+  const secondaryMarkets = targetMarkets().filter((cc) => cc !== primary);
 
-  // sitemap 只枚举"站上有哪些商品 URL",与价格/币种无关:用默认市场
-  // (SHOPIFY_MARKET_COUNTRY)查一次即可,不读访客国家(sitemap 也不该按国家分叉)。
-  const [products, seriesList] = await Promise.all([
-    getLiveProducts(env.SHOPIFY_MARKET_COUNTRY),
+  const [primaryProducts, secondaryResults, seriesList] = await Promise.all([
+    listShopifyProducts(fetch, primary),
+    Promise.all(
+      secondaryMarkets.map((cc) =>
+        listShopifyProducts(fetch, cc).catch(() => [] as ShopifyListItem[]),
+      ),
+    ),
     getLiveSeriesList(),
   ]);
+
+  const productsByHandle = new Map<string, ShopifyListItem>();
+  for (const product of [...primaryProducts, ...secondaryResults.flat()]) {
+    if (isDraftProductHandle(product.handle)) continue;
+    if (!productsByHandle.has(product.handle)) {
+      productsByHandle.set(product.handle, product);
+    }
+  }
 
   // 政策页必须进 sitemap:支付渠道/广告平台审核会检查政策可达性
   const staticPaths = [
@@ -31,21 +54,30 @@ export async function sitemapEntries(): Promise<MetadataRoute.Sitemap> {
     "/our-story",
     "/bag-charm",
     "/faq",
-    "/policies", // 政策二级目录页(那 4 条政策从页脚下沉到这里)
+    "/policies",
     ...POLICY_HANDLES.map((h) => `/policies/${h}`),
   ];
-  const productPaths = products.map((p) => `/products/${p.code}`);
   const seriesPaths = seriesList.map((s) => `/collections/${s.slug}`);
+  const products = [...productsByHandle.values()];
 
-  return routing.locales.flatMap((locale) =>
-    [...staticPaths, ...seriesPaths, ...productPaths].map((path) => ({
+  const buildAlternates = (path: string) => ({
+    languages: Object.fromEntries(routing.locales.map((l) => [l, `${base}${publicPath(l, path)}`])),
+  });
+
+  return routing.locales.flatMap((locale) => [
+    ...[...staticPaths, ...seriesPaths].map((path) => ({
       url: `${base}${publicPath(locale, path)}`,
-      lastModified: new Date(),
-      alternates: {
-        languages: Object.fromEntries(
-          routing.locales.map((l) => [l, `${base}${publicPath(l, path)}`]),
-        ),
-      },
+      alternates: buildAlternates(path),
     })),
-  );
+    ...products.map((p) => {
+      const path = `/products/${p.handle}`;
+      const absoluteImage = p.image ? new URL(p.image, `${base}/`).toString() : undefined;
+      return {
+        url: `${base}${publicPath(locale, path)}`,
+        ...(p.updatedAt ? { lastModified: p.updatedAt } : {}),
+        ...(absoluteImage ? { image: absoluteImage, imageTitle: p.title } : {}),
+        alternates: buildAlternates(path),
+      };
+    }),
+  ]);
 }

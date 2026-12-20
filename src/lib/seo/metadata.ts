@@ -1,10 +1,34 @@
 import type { Metadata } from "next";
-import type { Product, Series } from "@/lib/catalog/types";
+import type { Product, ProductSeries, Series } from "@/lib/catalog/types";
+import { extractEstimatedDelivery } from "@/lib/catalog/product-delivery";
+import { extractProductStyling } from "@/lib/catalog/product-styling";
+import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
+import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
 import { publicPath, routing } from "@/i18n/routing";
 
 export interface SearchCopy {
   title: string;
   description: string;
+}
+
+const DOLL_SERIES = new Set<ProductSeries>([
+  "princess-lady",
+  "outdoor-sporty",
+  "playful-life",
+  "limited-christmas-edition",
+]);
+
+const NON_DOLL_TITLE_RE = /\b(?:plush|bag\s+charm|tote|sticker|glasses|gift)\b/i;
+
+const LEADING_DELIVERY_SENTENCE_RE =
+  /^\*?\s*(?:estimated|est\.?)\s+delivery(?:\s+time)?\s*(?::\s*|(?:is\s+)?(?:within|in)\s+)\d{1,3}(?:\s*[-–—]\s*\d{1,3})?\s+(?:(?:calendar|business|working)\s+)?(?:days?|weeks?)(?:\s+(?:of|after)\s+placing\s+(?:your|an)\s+order)?\.?\s*/i;
+
+const TRAILING_STYLING_SENTENCE_RE =
+  /\s*\*?\s*(?:the\s+)?outfit(?:\s+and\s+glasses)?\s+(?:is|are)\s+securely\s+attached\s+to\s+offy(?:(?:\s+and\s+(?:is|are)\s+not\s+removable)?\.?(?:\s*glasses\s+come\s+unattached\s+for\s+diy\s+styling\.?)?)?$/i;
+
+/** Draft handles (e.g. Shopify untitled-* creator gifts) stay accessible directly but stay out of search indexes. */
+export function isDraftProductHandle(code: string | undefined): boolean {
+  return Boolean(code && /^untitled-/i.test(code.trim()));
 }
 
 /** Approved editorial search copy; never a product/price snapshot. */
@@ -72,6 +96,81 @@ function summary(text: string): string {
   return `${prefix.slice(0, prefix.lastIndexOf(" ") > 100 ? prefix.lastIndexOf(" ") : prefix.length)}…`;
 }
 
+function isOrdinaryDollProduct(
+  product: Pick<Product, "name"> & Partial<Pick<Product, "code" | "series">>,
+): boolean {
+  if (!product.series || !DOLL_SERIES.has(product.series)) return false;
+  if (
+    product.code === TOTE_GIFT_CODE ||
+    product.code === SWAN_QUEEN_GIFT_CODE ||
+    isDraftProductHandle(product.code)
+  )
+    return false;
+  return !NON_DOLL_TITLE_RE.test(product.name.en);
+}
+
+/**
+ * Extracts clean story text for search metadata and Product JSON-LD by stripping recognized
+ * standalone delivery and attachment boilerplate whenever story copy remains.
+ */
+export function cleanProductDescriptionText(
+  product: Pick<Product, "name" | "description" | "descriptionBlocks">,
+  locale: string,
+  separator = " ",
+): string {
+  const name = locale === "zh" ? product.name.zh || product.name.en : product.name.en;
+  const rawDescription = (
+    locale === "zh" ? product.description.zh || product.description.en : product.description.en
+  ).trim();
+  const blocks = (locale === "zh" ? product.descriptionBlocks?.zh : undefined)?.length
+    ? product.descriptionBlocks?.zh
+    : product.descriptionBlocks?.en;
+
+  if (blocks?.length) {
+    const afterStyling = extractProductStyling(blocks).description;
+    const afterDelivery = extractEstimatedDelivery(afterStyling).description;
+    const cleaned = afterDelivery
+      .map((b) => b.text.trim())
+      .filter(Boolean)
+      .join(separator)
+      .trim();
+    if (cleaned) return cleaned;
+  }
+
+  if (rawDescription) {
+    const stripped = rawDescription
+      .replace(LEADING_DELIVERY_SENTENCE_RE, "")
+      .replace(TRAILING_STYLING_SENTENCE_RE, "")
+      .trim();
+    if (stripped) return stripped;
+    return rawDescription;
+  }
+
+  const fallbackBlocks = blocks
+    ?.map((b) => b.text.trim())
+    .filter(Boolean)
+    .join(separator)
+    .trim();
+  return fallbackBlocks || name;
+}
+
+export function productImageAlt(
+  product: Pick<Product, "name"> & Partial<Pick<Product, "code" | "series" | "imageAlts">>,
+  index: number,
+  locale: string,
+): string {
+  const explicit = product.imageAlts?.[index]?.trim();
+  if (explicit) return explicit;
+  const name = locale === "zh" ? product.name.zh || product.name.en : product.name.en;
+  if (locale === "zh") return index === 0 ? name : `${name} 细节图 ${index + 1}`;
+  if (isOrdinaryDollProduct(product)) {
+    return index === 0
+      ? `${name} – OFFY plush bag charm`
+      : `${name} – OFFY plush bag charm view ${index + 1}`;
+  }
+  return index === 0 ? `${name} – is.offy` : `${name} – view ${index + 1}`;
+}
+
 export function pageMetadata(locale: string, path: string, copy: SearchCopy): Metadata {
   const url = publicPath(locale, path);
   return {
@@ -94,20 +193,27 @@ export function pageMetadata(locale: string, path: string, copy: SearchCopy): Me
 }
 
 export function productSearchCopy(
-  product: Pick<Product, "name" | "description" | "seo" | "descriptionBlocks">,
+  product: Pick<Product, "name" | "description" | "seo" | "descriptionBlocks"> &
+    Partial<Pick<Product, "code" | "series">>,
   locale: string,
 ): SearchCopy {
   const name = locale === "zh" ? product.name.zh || product.name.en : product.name.en;
-  const description =
-    locale === "zh" ? product.description.zh || product.description.en : product.description.en;
-  const blocks = (locale === "zh" ? product.descriptionBlocks?.zh : undefined)?.length
-    ? product.descriptionBlocks?.zh
-    : product.descriptionBlocks?.en;
+  const explicitTitle = product.seo?.title?.trim();
+  let title: string;
+  if (explicitTitle) {
+    title = branded(explicitTitle);
+  } else if (locale !== "zh" && isOrdinaryDollProduct(product)) {
+    const candidate = branded(`${name} Plush Bag Charm`);
+    title = candidate.length <= 65 ? candidate : branded(name);
+  } else {
+    title = branded(name);
+  }
+
   return {
-    title: branded(product.seo?.title?.trim() || name),
+    title,
     description:
       product.seo?.description?.trim() ||
-      summary(description || blocks?.map((b) => b.text).join(" ") || name),
+      summary(cleanProductDescriptionText(product, locale, " ")),
   };
 }
 

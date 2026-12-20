@@ -109,9 +109,19 @@ describe("/products metadata · self-canonical", () => {
   });
 });
 
-it("applies the published order before rendering the complete product grid", async () => {
-  render(await ProductsPage({ params: Promise.resolve({ locale: "en" }) }));
+it("applies the published order before rendering the complete product grid and emits CollectionPage ItemList JSON-LD", async () => {
+  const { container } = render(await ProductsPage({ params: Promise.resolve({ locale: "en" }) }));
   const items = screen.getAllByRole("listitem");
   expect(items).toHaveLength(30);
   expect(items.slice(0, 4).map((li) => li.textContent)).toEqual(["p-2", "p-0", "p-1", "p-3"]);
+
+  const scripts = [...container.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+    JSON.parse(s.textContent ?? ""),
+  );
+  const collection = scripts.find((s) => s["@type"] === "CollectionPage");
+  expect(collection).toMatchObject({
+    "@type": "CollectionPage",
+    mainEntity: { "@type": "ItemList", numberOfItems: 30 },
+  });
+  expect(collection.mainEntity.itemListElement[0].url).toMatch(/\/products\/p-2$/);
 });

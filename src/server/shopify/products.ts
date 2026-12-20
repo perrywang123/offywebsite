@@ -30,6 +30,8 @@ export interface ShopifyProductData {
   description: string;
   descriptionBlocks: DescriptionBlock[];
   images: string[];
+  imageAlts?: (string | null)[];
+  updatedAt?: string;
   priceCents: number;
   currency: string;
   variantId: string | null;
@@ -55,8 +57,13 @@ const productSchema = z.object({
       seo: z.object({ title: z.string().nullish(), description: z.string().nullish() }).nullish(),
       description: z.string().optional(),
       descriptionHtml: z.string().optional(),
+      updatedAt: z.string().datetime().nullable().optional(),
       availableForSale: z.boolean(),
-      images: z.object({ nodes: z.array(z.object({ url: z.string().url() })) }),
+      images: z.object({
+        nodes: z.array(
+          z.object({ url: z.string().url(), altText: z.string().nullable().optional() }),
+        ),
+      }),
       options: z
         .array(z.object({ name: z.string(), values: z.array(z.string().min(1)) }))
         .optional(),
@@ -143,11 +150,11 @@ export async function fetchProductData(
       `
     query ProductEnrich($handle:String!) @inContext(country: ${cc}) {
       product(handle:$handle) {
-        id tags title description descriptionHtml availableForSale seo { title description }
+        id tags title description descriptionHtml updatedAt availableForSale seo { title description }
         ${releaseFields}
         ${purchaseStatusFields}
         ${deliveryFields}
-        images(first:10) { nodes { url } }
+        images(first:10) { nodes { url altText } }
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
           nodes { id sku availableForSale price { amount currencyCode }
@@ -156,7 +163,7 @@ export async function fetchProductData(
           }
           ${isToteGift ? "pageInfo { hasNextPage endCursor }" : ""}
         }
-        collections(first:250) { nodes { handle id } pageInfo { hasNextPage endCursor } }
+        collections(first:25) { nodes { handle id } pageInfo { hasNextPage endCursor } }
       }
     }`,
       { handle },
@@ -172,6 +179,7 @@ export async function fetchProductData(
   const estimatedDelivery = readEstimatedDelivery(p);
   const toteGift = isToteGift ? toteStyles(p) : undefined;
   const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
+  const hasImageAlts = p.images.nodes.some((n) => n.altText !== undefined);
   return {
     ...(releaseAt === undefined ? {} : { releaseAt }),
     ...(purchaseStatus ? { purchaseStatus } : {}),
@@ -180,6 +188,8 @@ export async function fetchProductData(
     ...(p.seo ? { seo: p.seo } : {}),
     ...(toteGift ? { toteGift } : {}),
     ...(collectionIds.length ? { collectionIds } : {}),
+    ...(p.updatedAt ? { updatedAt: p.updatedAt } : {}),
+    ...(hasImageAlts ? { imageAlts: p.images.nodes.map((n) => n.altText ?? null) } : {}),
     productId: p.id,
     title: p.title,
     description: p.description ?? "",

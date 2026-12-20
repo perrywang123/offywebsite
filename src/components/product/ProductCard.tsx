@@ -3,6 +3,7 @@ import { flagEmoji, regionBadgeLabel, regionBadgeShortLabel } from "@/lib/geo";
 import { Link } from "@/i18n/navigation";
 import type { Product } from "@/lib/catalog";
 import { formatPrice } from "@/lib/pricing";
+import { productImageAlt } from "@/lib/seo/metadata";
 import { ProductStatusNotice } from "./ProductStatusNotice";
 
 export function ProductCard({
@@ -11,6 +12,7 @@ export function ProductCard({
   sizes = "(max-width: 768px) 50vw, 33vw",
   caption = "name",
   series,
+  priority = false,
 }: {
   product: Product;
   series?: string;
@@ -18,6 +20,7 @@ export function ProductCard({
   sizes?: string;
   /** name: 显示产品名(默认);code: 按设计稿显示款号(首页曝光造型卡)。 */
   caption?: "name" | "code";
+  priority?: boolean;
 }) {
   // 保持无 hook(可被 Server Component 直接渲染,如 page.tsx / ProductGrid.tsx):
   // 这两处是已登记在双语对象里的短文案,不经过 next-intl 的 t(),
@@ -50,8 +53,9 @@ export function ProductCard({
       {product.images[0] ? (
         <Image
           src={product.images[0]}
-          alt={name}
+          alt={caption === "code" ? name : productImageAlt(product, 0, locale)}
           fill
+          priority={priority}
           sizes={sizes}
           className={`ease-editorial scale-[1.01] object-cover transition-all duration-500 group-hover:scale-105 ${
             secondImage ? "group-hover:opacity-0" : ""
@@ -66,7 +70,7 @@ export function ProductCard({
       {secondImage && (
         <Image
           src={secondImage}
-          alt={name}
+          alt={caption === "code" ? name : productImageAlt(product, 1, locale)}
           fill
           sizes={sizes}
           className="ease-editorial scale-105 object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"

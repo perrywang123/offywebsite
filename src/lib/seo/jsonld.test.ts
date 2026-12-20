@@ -7,6 +7,7 @@ import {
   ORGANIZATION_LOGO_PATH,
   ORGANIZATION_SAME_AS,
   breadcrumbJsonLd,
+  collectionPageJsonLd,
   faqJsonLd,
   organizationJsonLd,
   productJsonLd,
@@ -40,7 +41,7 @@ const PRODUCT: Product = {
 const offersOf = (ld: Record<string, unknown>) => ld.offers as Record<string, unknown>;
 
 describe("productJsonLd", () => {
-  it("links a stable product URL and seller without inventing reviews or policy facts", () => {
+  it("links a stable product URL, seller, verified worldwide shipping and truthful return policy without inventing reviews", () => {
     const ld = productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE });
     expect(ld).toMatchObject({
       "@id": `${SITE}/products/black-pearl#product`,
@@ -49,7 +50,85 @@ describe("productJsonLd", () => {
     expect(offersOf(ld).seller).toEqual({ "@id": `${SITE}/#organization` });
     expect(ld).not.toHaveProperty("aggregateRating");
     expect(ld).not.toHaveProperty("gtin");
-    expect(offersOf(ld)).not.toHaveProperty("shippingDetails");
+    expect(offersOf(ld).shippingDetails).toMatchObject({
+      "@type": "OfferShippingDetails",
+      shippingRate: { "@type": "MonetaryAmount", value: "15.00", currency: "USD" },
+      shippingDestination: { "@type": "DefinedRegion" },
+    });
+    expect(offersOf(ld).hasMerchantReturnPolicy).toMatchObject({
+      "@type": "MerchantReturnPolicy",
+      returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+      merchantReturnLink: `${SITE}/policies/returns`,
+    });
+  });
+
+  it("emits PreOrder availability and availabilityStarts for purchasable restocking products", () => {
+    const ld = productJsonLd({
+      product: {
+        ...PRODUCT,
+        isAvailable: true,
+        purchaseStatus: { kind: "restocking", expectedShipDate: "2027-01-07" },
+      },
+      locale: "en",
+      siteUrl: SITE,
+    });
+    expect(offersOf(ld)).toMatchObject({
+      availability: "https://schema.org/PreOrder",
+      availabilityStarts: "2027-01-07",
+    });
+
+    const undated = productJsonLd({
+      product: { ...PRODUCT, isAvailable: true, purchaseStatus: { kind: "restocking" } },
+      locale: "en",
+      siteUrl: SITE,
+    });
+    expect(offersOf(undated).availability).toBe("https://schema.org/PreOrder");
+    expect(offersOf(undated)).not.toHaveProperty("availabilityStarts");
+  });
+
+  it("includes ShippingDeliveryTime only when a verified in-stock delivery range is supplied", () => {
+    const withRange = productJsonLd({
+      product: PRODUCT,
+      locale: "en",
+      siteUrl: SITE,
+      estimatedDelivery: "10–15 calendar days",
+    });
+    expect(offersOf(withRange).shippingDetails).toMatchObject({
+      deliveryTime: {
+        "@type": "ShippingDeliveryTime",
+        handlingTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" },
+        transitTime: { "@type": "QuantitativeValue", minValue: 7, maxValue: 14, unitCode: "DAY" },
+      },
+    });
+  });
+
+  it("strips standalone delivery and attachment notes from Product.description when story copy remains", () => {
+    const ld = productJsonLd({
+      product: {
+        ...PRODUCT,
+        description: {
+          en: "* Estimated delivery within 10–15 calendar days of placing your order. Wrapped in a soft open-knit mint dress.",
+          zh: "",
+        },
+        descriptionBlocks: {
+          en: [
+            {
+              text: "* Estimated delivery within 10–15 calendar days of placing your order.",
+              bold: false,
+            },
+            { text: "Wrapped in a soft open-knit mint dress.", bold: false },
+            {
+              text: "*Outfit is securely attached to OFFY. Glasses come unattached for DIY styling.",
+              bold: false,
+            },
+          ],
+          zh: [],
+        },
+      },
+      locale: "en",
+      siteUrl: SITE,
+    });
+    expect(ld.description).toBe("Wrapped in a soft open-knit mint dress.");
   });
   it("emits the Product + Offer shape Google expects", () => {
     const ld = productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE });
@@ -193,14 +272,20 @@ describe("breadcrumbJsonLd", () => {
 });
 
 describe("organizationJsonLd / websiteJsonLd", () => {
-  it("Organization carries the brand, real logo path and Instagram profile", () => {
+  it("Organization carries the brand, legal name, contact point, real logo path and Instagram profile", () => {
     expect(organizationJsonLd(SITE)).toMatchObject({
       "@context": "https://schema.org",
       "@type": "Organization",
       name: "is.offy",
+      legalName: "Whimcore Cultural Creative Co., Limited",
       url: "https://isoffy.com",
       logo: "https://isoffy.com/assets/brand/is-offy-logo.png",
       sameAs: ["https://www.instagram.com/is.offy"],
+      contactPoint: {
+        "@type": "ContactPoint",
+        email: "contact@whimcoreofficial.com",
+        contactType: "customer support",
+      },
       "@id": `${SITE}/#organization`,
       alternateName: ["OFFY", "isoffy"],
     });
@@ -257,5 +342,40 @@ describe("faqJsonLd", () => {
     // Spot-check that the bold lead is present as plain text, not markup.
     const dispatch = questions[1].acceptedAnswer as Record<string, unknown>;
     expect(dispatch.text).toMatch(/^In-Stock Items: Our processing time is up to 72 hours/);
+  });
+});
+
+describe("collectionPageJsonLd", () => {
+  it("emits CollectionPage with ordered ItemList entries pointing to live product URLs", () => {
+    const ld = collectionPageJsonLd({
+      name: "Plush Bag Charms",
+      description: "Explore OFFY plush bag charms.",
+      path: "/products",
+      products: [PRODUCT],
+      locale: "en",
+      siteUrl: SITE,
+    });
+    expect(ld).toEqual({
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      "@id": `${SITE}/products#collection`,
+      url: `${SITE}/products`,
+      name: "Plush Bag Charms",
+      description: "Explore OFFY plush bag charms.",
+      isPartOf: { "@id": `${SITE}/#website` },
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: 1,
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            url: `${SITE}/products/black-pearl`,
+            name: "DOTTY DARLING",
+            image: `${SITE}/assets/products/wcoffy-cpl01.jpg`,
+          },
+        ],
+      },
+    });
   });
 });

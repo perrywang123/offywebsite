@@ -19,12 +19,17 @@ import {
   storefrontRequest,
   validated,
 } from "./storefront";
+import { createShortTtlCache } from "./ttl-cache";
+
+const collectionsCache = createShortTtlCache<ShopifyCollectionSummary[]>(60_000);
 export interface ShopifyListItem {
   handle: string;
   title: string;
   priceCents: number;
   currency: string;
   image: string | null;
+  imageAlt?: string | null;
+  updatedAt?: string | null;
   available: boolean;
   purchaseStatus?: ProductPurchaseStatus;
   releaseAt?: string | null;
@@ -44,6 +49,7 @@ export interface ShopifyCollectionProductItem extends ShopifyListItem {
   variantId: string | null;
   sku: string | null;
   createdAt: string | null;
+  updatedAt?: string | null;
 }
 const nodeSchema = z.object({
   ...releaseShape,
@@ -52,7 +58,10 @@ const nodeSchema = z.object({
   handle: z.string().min(1),
   title: z.string().min(1),
   availableForSale: z.boolean(),
-  featuredImage: z.object({ url: z.string().url() }).nullable(),
+  featuredImage: z
+    .object({ url: z.string().url(), altText: z.string().nullable().optional() })
+    .nullable(),
+  updatedAt: z.string().datetime().nullable().optional(),
   variants: z.object({
     nodes: z
       .array(
@@ -71,7 +80,7 @@ const extendedSchema = nodeSchema.extend({
   displayOnly: z.object({ value: z.string() }).nullish(),
   createdAt: z.string().datetime().nullable().optional(),
 });
-const fields = `handle tags title availableForSale featuredImage { url } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${purchaseStatusFields}`;
+const fields = `handle tags title updatedAt availableForSale featuredImage { url altText } variants(first:1) { nodes { id sku availableForSale price { amount currencyCode } } } ${releaseFields} ${purchaseStatusFields}`;
 const extra = `id createdAt displayOnly: metafield(namespace: "custom", key: "display_only") { value }`;
 const pagination = `pageInfo { hasNextPage endCursor }`;
 function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
@@ -82,6 +91,8 @@ function listItem(n: z.infer<typeof nodeSchema>): ShopifyListItem {
     ...(releaseAt === undefined ? {} : { releaseAt }),
     ...(purchaseStatus ? { purchaseStatus } : {}),
     ...(maxQuantityPerOrder === undefined ? {} : { maxQuantityPerOrder }),
+    ...(n.featuredImage?.altText !== undefined ? { imageAlt: n.featuredImage.altText } : {}),
+    ...(n.updatedAt ? { updatedAt: n.updatedAt } : {}),
     handle: n.handle,
     title: n.title,
     ...money(n.variants.nodes[0].price),
@@ -166,8 +177,8 @@ const collectionSchema = z.object({
     })
     .nullish(),
 });
-export async function fetchShopifyCollections(
-  fetchImpl: typeof fetch = fetch,
+async function fetchShopifyCollectionsDirect(
+  fetchImpl: typeof fetch,
 ): Promise<ShopifyCollectionSummary[]> {
   const nodes = await connection(
     collectionSchema,
@@ -183,6 +194,12 @@ export async function fetchShopifyCollections(
     ...(seo ? { seo } : {}),
     ...(image ? { image } : {}),
   }));
+}
+export async function fetchShopifyCollections(
+  fetchImpl: typeof fetch = fetch,
+): Promise<ShopifyCollectionSummary[]> {
+  if (fetchImpl !== fetch) return fetchShopifyCollectionsDirect(fetchImpl);
+  return collectionsCache.get("collections-list", () => fetchShopifyCollectionsDirect(fetchImpl));
 }
 export async function fetchShopifyCollectionProducts(
   collectionHandle: string,
@@ -215,7 +232,7 @@ export async function fetchShopifyProductsOutsideCollections(
   const nodes = await connection(
     schema,
     `products-outside-collections:${cc}:${[...excluded].sort().join(",")}`,
-    `query ProductsOutsideCollections($after:String) @inContext(country: ${cc}) { products(first:250,after:$after,sortKey:CREATED_AT,reverse:true) { nodes { ${fields} ${extra} collections(first:250) { nodes { handle } ${pagination} } } ${pagination} } }`,
+    `query ProductsOutsideCollections($after:String) @inContext(country: ${cc}) { products(first:250,after:$after,sortKey:CREATED_AT,reverse:true) { nodes { ${fields} ${extra} collections(first:25) { nodes { handle } ${pagination} } } ${pagination} } }`,
     {},
     (d) => field(d, "products"),
     fetchImpl,

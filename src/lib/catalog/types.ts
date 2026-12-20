@@ -63,6 +63,10 @@ export interface Product {
   currency: string;
   dimensions: Dimensions | null;
   images: string[];
+  /** Optional per-image Shopify altText aligned with `images`. */
+  imageAlts?: (string | null)[];
+  /** Optional ISO timestamp from Shopify `Product.updatedAt` for sitemap lastmod. */
+  updatedAt?: string;
   emotionTags: LocalizedStringList;
   featured: boolean;
   isAvailable: boolean;

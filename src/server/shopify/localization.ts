@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeMarketCountry, type MarketCountry } from "@/lib/market";
 import { storefrontRequest, validated } from "./storefront";
+import { createShortTtlCache } from "./ttl-cache";
 
 const country = z.object({
   isoCode: z.string().refine((v) => Boolean(normalizeMarketCountry(v))),
@@ -10,10 +11,9 @@ const country = z.object({
 const schema = z.object({
   localization: z.object({ availableCountries: z.array(country).min(1).max(300) }),
 });
-/** Current Shopify market settings only; no hardcoded selectable destination/currency list. */
-export async function getMarketCountries(
-  fetchImpl: typeof fetch = fetch,
-): Promise<MarketCountry[]> {
+const marketCountriesCache = createShortTtlCache<MarketCountry[]>(300_000);
+
+async function fetchMarketCountries(fetchImpl: typeof fetch): Promise<MarketCountry[]> {
   const raw = await storefrontRequest(
     "market-countries",
     `query MarketCountries @inContext(language: EN) {
@@ -32,4 +32,12 @@ export async function getMarketCountries(
       if (ap >= 0 || bp >= 0) return (ap < 0 ? 4 : ap) - (bp < 0 ? 4 : bp);
       return a.name.localeCompare(b.name, "en");
     });
+}
+
+/** Current Shopify market settings only; no hardcoded selectable destination/currency list. */
+export async function getMarketCountries(
+  fetchImpl: typeof fetch = fetch,
+): Promise<MarketCountry[]> {
+  if (fetchImpl !== fetch) return fetchMarketCountries(fetchImpl);
+  return marketCountriesCache.get("market-countries", () => fetchMarketCountries(fetchImpl));
 }

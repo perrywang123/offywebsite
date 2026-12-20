@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import approved from "../../../docs/design/seo-phase1-preview/copy-preview.json";
-import { pageMetadata, productSearchCopy, searchCopy, seriesSearchCopy } from "./metadata";
+import {
+  isDraftProductHandle,
+  pageMetadata,
+  productImageAlt,
+  productSearchCopy,
+  searchCopy,
+  seriesSearchCopy,
+} from "./metadata";
 
 describe("approved search metadata", () => {
   it.each(["/", "/products", "/about", "/our-story", "/faq", "/bag-charm"])(
@@ -63,6 +70,118 @@ describe("approved search metadata", () => {
       description: "Current Shopify paragraph",
     });
     expect(result.title).not.toContain("Plush Bag Charm");
+  });
+
+  it("appends Plush Bag Charm to ordinary doll products when Shopify SEO title is absent, without touching merch or gifts", () => {
+    expect(
+      productSearchCopy(
+        {
+          code: "mint-breeze",
+          series: "princess-lady",
+          name: { en: "MINT BREEZE", zh: "" },
+          description: { en: "Wrapped in a mint dress.", zh: "" },
+        },
+        "en",
+      ),
+    ).toEqual({
+      title: "MINT BREEZE Plush Bag Charm | is.offy",
+      description: "Wrapped in a mint dress.",
+    });
+
+    // Merch, order gifts, and explicit Shopify SEO titles are never altered with Plush Bag Charm
+    expect(
+      productSearchCopy(
+        {
+          code: "daydreaming-tote-bag",
+          series: "merch",
+          name: { en: "DAYDREAMING TOTE BAG", zh: "" },
+          description: { en: "Cotton tote.", zh: "" },
+        },
+        "en",
+      ).title,
+    ).toBe("DAYDREAMING TOTE BAG | is.offy");
+
+    expect(
+      productSearchCopy(
+        {
+          code: "swan-princess",
+          series: "princess-lady",
+          name: { en: "SWAN QUEEN", zh: "" },
+          description: { en: "Limited edition gift.", zh: "" },
+        },
+        "en",
+      ).title,
+    ).toBe("SWAN QUEEN | is.offy");
+  });
+
+  it("strips standalone delivery and attachment boilerplate from fallback meta descriptions when story copy remains", () => {
+    const fromBlocks = productSearchCopy(
+      {
+        code: "mint-breeze",
+        series: "princess-lady",
+        name: { en: "MINT BREEZE", zh: "" },
+        description: {
+          en: "* Estimated delivery within 10–15 calendar days of placing your order. Wrapped in a soft open-knit mint dress.",
+          zh: "",
+        },
+        descriptionBlocks: {
+          en: [
+            {
+              text: "* Estimated delivery within 10–15 calendar days of placing your order.",
+              bold: false,
+            },
+            { text: "Wrapped in a soft open-knit mint dress.", bold: false },
+            {
+              text: "*Outfit is securely attached to OFFY. Glasses come unattached for DIY styling.",
+              bold: false,
+            },
+          ],
+          zh: [],
+        },
+      },
+      "en",
+    );
+    expect(fromBlocks.description).toBe("Wrapped in a soft open-knit mint dress.");
+
+    const fromPlain = productSearchCopy(
+      {
+        code: "lemon-fizz",
+        series: "princess-lady",
+        name: { en: "LEMON FIZZ", zh: "" },
+        description: {
+          en: "*Estimated delivery within 10–15 calendar days of placing your order. Features a cozy lemon mini dress.",
+          zh: "",
+        },
+      },
+      "en",
+    );
+    expect(fromPlain.description).toBe("Features a cozy lemon mini dress.");
+  });
+
+  it("prefers Shopify image altText and falls back to descriptive category-aware alt text", () => {
+    const doll = {
+      code: "mint-breeze",
+      series: "princess-lady" as const,
+      name: { en: "MINT BREEZE", zh: "MINT BREEZE" },
+      imageAlts: ["Custom Shopify mint doll alt", null],
+    };
+    expect(productImageAlt(doll, 0, "en")).toBe("Custom Shopify mint doll alt");
+    expect(productImageAlt(doll, 1, "en")).toBe("MINT BREEZE – OFFY plush bag charm view 2");
+    expect(productImageAlt({ ...doll, imageAlts: undefined }, 0, "en")).toBe(
+      "MINT BREEZE – OFFY plush bag charm",
+    );
+    expect(
+      productImageAlt(
+        { code: "tote", series: "merch", name: { en: "SLEEPING TOTE BAG", zh: "" } },
+        0,
+        "en",
+      ),
+    ).toBe("SLEEPING TOTE BAG – is.offy");
+  });
+
+  it("flags untitled-* draft handles for noindex and sitemap exclusion", () => {
+    expect(isDraftProductHandle("untitled-nov-22-at-12-31-am")).toBe(true);
+    expect(isDraftProductHandle("mint-breeze")).toBe(false);
   });
 
   it("prefers Shopify collection SEO while keeping a reviewed series fallback", () => {

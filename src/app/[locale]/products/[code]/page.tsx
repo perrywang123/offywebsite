@@ -3,7 +3,12 @@ import { arrangeSeries } from "@/lib/catalog/series-product-order";
 import { priorityFacts } from "@/lib/catalog/product-priority";
 import { seriesForProduct } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
-import { pageMetadata, productSearchCopy } from "@/lib/seo/metadata";
+import {
+  isDraftProductHandle,
+  pageMetadata,
+  productImageAlt,
+  productSearchCopy,
+} from "@/lib/seo/metadata";
 import { catalogResult } from "@/server/catalog/result";
 import Image from "next/image";
 import { headers } from "next/headers";
@@ -65,10 +70,13 @@ export async function generateMetadata({
     `/products/${product.code}`,
     productSearchCopy(product, locale),
   );
-  const name = locale === "zh" ? product.name.zh : product.name.en;
   return {
     ...metadata,
-    openGraph: { ...metadata.openGraph, images: product.images.map((url) => ({ url, alt: name })) },
+    ...(isDraftProductHandle(product.code) ? { robots: { index: false, follow: true } } : {}),
+    openGraph: {
+      ...metadata.openGraph,
+      images: product.images.map((url, i) => ({ url, alt: productImageAlt(product, i, locale) })),
+    },
   };
 }
 
@@ -115,32 +123,58 @@ export default async function ProductDetailPage({
     const description = product.descriptionBlocks?.[locale === "zh" ? "zh" : "en"] ?? [];
     const giftCopy =
       /^(?:🎁\s*)?(?:buy 3 offys, get 1 free tote bag|this listing is exclusively for customers purchasing 3 or more offys|one free tote bag per order|want to buy the tote bag on its own\?)/i;
+    const giftBreadcrumb = breadcrumbJsonLd(
+      [
+        { name: "Home", path: publicPath(locale, "/") },
+        { name: "Shop", path: publicPath(locale, "/products") },
+        {
+          name: "OFFY Illustrated Tote Bag",
+          path: publicPath(locale, `/products/${product.code}`),
+        },
+      ],
+      env.SITE_URL,
+    );
     return (
-      <OrderGiftDetail
-        key={initialVariantId}
-        code={TOTE_GIFT_CODE}
-        gift={product.toteGift}
-        images={product.images}
-        initialVariantId={initialVariantId}
-        purchaseStatus={product.purchaseStatus}
-        description={description.filter(({ text }) => !giftCopy.test(text))}
-      />
+      <>
+        <JsonLd data={giftBreadcrumb} />
+        <OrderGiftDetail
+          key={initialVariantId}
+          code={TOTE_GIFT_CODE}
+          gift={product.toteGift}
+          images={product.images}
+          initialVariantId={initialVariantId}
+          purchaseStatus={product.purchaseStatus}
+          description={description.filter(({ text }) => !giftCopy.test(text))}
+        />
+      </>
     );
   }
-  if (product.code === SWAN_QUEEN_GIFT_CODE && !product.isUpcoming)
-    return (
-      <OrderGiftDetail
-        code={SWAN_QUEEN_GIFT_CODE}
-        images={product.images}
-        description={
-          product.descriptionBlocks?.[locale === "zh" ? "zh" : "en"] ??
-          (product.description.en ? [{ text: product.description.en, bold: false }] : [])
-        }
-        rewardVariantId={product.shopifyVariantId}
-        available={product.isAvailable}
-        purchaseStatus={product.purchaseStatus}
-      />
+  if (product.code === SWAN_QUEEN_GIFT_CODE && !product.isUpcoming) {
+    const giftBreadcrumb = breadcrumbJsonLd(
+      [
+        { name: "Home", path: publicPath(locale, "/") },
+        { name: "Shop", path: publicPath(locale, "/products") },
+        { name: "SWAN QUEEN", path: publicPath(locale, `/products/${product.code}`) },
+      ],
+      env.SITE_URL,
     );
+    return (
+      <>
+        <JsonLd data={giftBreadcrumb} />
+        <OrderGiftDetail
+          code={SWAN_QUEEN_GIFT_CODE}
+          images={product.images}
+          description={
+            product.descriptionBlocks?.[locale === "zh" ? "zh" : "en"] ??
+            (product.description.en ? [{ text: product.description.en, bold: false }] : [])
+          }
+          rewardVariantId={product.shopifyVariantId}
+          available={product.isAvailable}
+          purchaseStatus={product.purchaseStatus}
+        />
+      </>
+    );
+  }
   const releaseAt = product.releaseAt ?? null;
   const serverNow = Date.now();
   const previewWithoutSeries = product.isUpcoming && product.series === "merch";
@@ -225,7 +259,14 @@ export default async function ProductDetailPage({
   return (
     <>
       {!product.isUpcoming && (
-        <JsonLd data={productJsonLd({ product, locale, siteUrl: env.SITE_URL })} />
+        <JsonLd
+          data={productJsonLd({
+            product,
+            locale,
+            siteUrl: env.SITE_URL,
+            estimatedDelivery,
+          })}
+        />
       )}
       <JsonLd data={breadcrumbLd} />
       {!product.isUpcoming && (
@@ -282,6 +323,7 @@ export default async function ProductDetailPage({
               <ProductGallery
                 images={product.images}
                 alt={locale === "zh" ? product.name.zh : product.name.en}
+                imageAlts={product.images.map((_, i) => productImageAlt(product, i, locale))}
                 sizes="(max-width:1024px) 100vw, 55vw"
               />
             </div>

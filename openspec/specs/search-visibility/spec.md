@@ -24,23 +24,59 @@ Public marketing and catalog pages SHALL declare approved, page-specific titles,
 - **THEN** the existing noindex/retry behavior remains and no unverified Product/Offer is published.
 
 ### Requirement: Shopify SEO is authoritative for products
-Product and collection reads SHALL request Shopify SEO title and description. Metadata SHALL prefer nonblank Shopify SEO values independently for each field. Missing or blank fields SHALL use the current Shopify product content or approved series editorial copy. SEO values SHALL NOT change visible product facts, SKU, market price, availability or checkout variant.
+
+Product and collection reads SHALL request Shopify SEO title, SEO description, product `updatedAt`, and image `altText`. Metadata SHALL prefer nonblank Shopify SEO values independently for each field. When an ordinary doll-series product (excluding merch, totes, stickers, and gifts) has no Shopify SEO title, English metadata SHALL include the `Plush Bag Charm` category descriptor when concise and not already present, without changing visible product names, JSON-LD product names, or non-doll product titles. Fallback product meta descriptions and `Product` JSON-LD descriptions SHALL strip recognized standalone operational notes (estimated delivery and outfit/glasses attachment notices) whenever product story copy remains. Product gallery and sharing images SHALL prefer Shopify `altText` and fall back to descriptive category-aware alt text. Missing or blank fields SHALL use the current Shopify product content or approved series editorial copy. SEO values SHALL NOT change visible product facts, SKU, market price, availability or checkout variant.
 
 #### Scenario: SEO is partially populated
+
 - **WHEN** Shopify returns an SEO title and a blank description
-- **THEN** the title is used without a repeated brand suffix and the description uses current live product content.
+- **THEN** the title is used without a repeated brand suffix and the description uses current live product content with standalone operational notes stripped when story copy remains
 
 #### Scenario: No SEO values
+
 - **WHEN** Shopify SEO values are null, missing or whitespace
-- **THEN** metadata remains valid and commercial data remains unchanged.
+- **THEN** metadata remains valid, ordinary doll products receive a concise category-aware English title while merch and gift products do not invent a product type, and commercial data remains unchanged
+
+#### Scenario: Product description begins with standalone delivery note
+
+- **WHEN** a product description starts with `* Estimated delivery within 10–15 calendar days of placing your order.` followed by story copy
+- **THEN** both fallback meta description and `Product` JSON-LD `description` lead with the story copy instead of the delivery disclaimer
 
 ### Requirement: Search intent and entity evidence
-The purchasable bag charm entry SHALL use the existing live /products listing. The /bag-charm teaser SHALL remain explicitly upcoming. Product structured data SHALL use the same live price/currency/availability as the visible page and link stable brand, seller and website entities without fabricated reviews, identifiers or policy facts.
+
+The purchasable bag charm entry SHALL use the existing live `/products` listing. The `/bag-charm` teaser SHALL remain explicitly upcoming, render properly spaced heading copy (`FASHIONABLE BAG CHARM COLLECTION`), and link shoppers to `/products` for currently available plush bag charms. Product structured data SHALL use the same live price, currency, and availability (`InStock`, `PreOrder` with `availabilityStarts` for purchasable restocking products, or `OutOfStock`) as the visible page, link stable brand, seller and website entities including published organization legal name and support contact, and attach verified worldwide shipping (`$15.00 USD` flat rate plus delivery window when verified) and truthful return policy metadata (`MerchantReturnNotPermitted` linking to `/policies/returns`) for paid ordinary products without fabricating reviews or unsupported claims. Catalog (`/products`) and series (`/collections/[series]`) pages SHALL emit `CollectionPage` + `ItemList` structured data, gift detail routes SHALL emit `BreadcrumbList` structured data.
 
 #### Scenario: Visitor shops in a non-US market
+
 - **WHEN** a product page shows a Shopify GBP or HKD price
-- **THEN** its structured Offer uses that same amount and currency, not a forced USD amount.
+- **THEN** its structured Offer uses that same amount and currency, not a forced USD amount
 
 #### Scenario: Prospective collection
-- **WHEN** /bag-charm is crawled
-- **THEN** the title and description identify an upcoming collection and do not claim the teaser items can be purchased.
+
+- **WHEN** `/bag-charm` is crawled
+- **THEN** the title and description identify an upcoming collection and do not claim the teaser items can be purchased
+- **AND** the visible heading renders with proper word spacing and links shoppers to `/products`
+
+#### Scenario: Purchasable Pre-order product structured data
+
+- **WHEN** a purchasable product has `purchaseStatus.kind === "restocking"` with an expected ship date
+- **THEN** its `Product` JSON-LD `offers.availability` is `https://schema.org/PreOrder` with `availabilityStarts` set to that calendar date
+
+### Requirement: Index hygiene, crawler routing, and storefront latency
+
+The storefront SHALL issue permanent `308` redirects from `/en` and `/en/*` to their unprefixed canonical English paths while preserving query parameters. `robots.txt` SHALL disallow internal marketing/proxy routes (`/r/`, `/discount/`, `/__shopify/`) in addition to `/api/`, `/checkout`, and `/cart`. `sitemap.xml` SHALL aggregate products across configured target markets without duplicates, exclude `untitled-*` draft handles, and emit `<image:image>` entries (and `<lastmod>` when Shopify `updatedAt` is available); `untitled-*` product routes SHALL emit `noindex, follow` while remaining accessible via direct URL. Structural non-price lookups (regional handle visibility index, Shopify localization country list, and collection metadata) SHALL coalesce concurrent requests with strict short TTL expiry and zero stale outage fallback, and above-the-fold catalog cards and homepage editorial artwork SHALL avoid LCP-blocking hidden reveal states or unoptimized multi-megabyte raw `<img>` tags.
+
+#### Scenario: Legacy /en prefix request
+
+- **WHEN** a crawler or visitor requests `/en/products?ref=test`
+- **THEN** the middleware responds with HTTP `308` to `/products?ref=test`
+
+#### Scenario: Draft creator gift URL
+
+- **WHEN** Shopify exposes a product handle starting with `untitled-`
+- **THEN** `sitemap.xml` omits that handle and its PDP metadata sets `robots` to `noindex, follow`
+
+#### Scenario: Sitemap includes product image and multi-market products
+
+- **WHEN** products exist across configured target markets with images and `updatedAt`
+- **THEN** `sitemap.xml` deduplicates product URLs across target markets and emits `<image:image>` and `<lastmod>` entries

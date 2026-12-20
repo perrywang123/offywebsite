@@ -10,10 +10,22 @@ it("returns 503 without a partial XML document on upstream failure", async () =>
   expect(r.headers.get("cache-control")).toBe("no-store");
   expect(await r.text()).not.toContain("<urlset");
 });
-it("escapes verified URLs and avoids persistent sitemap caching", async () => {
-  vi.mocked(sitemapEntries).mockResolvedValue([{ url: "https://example.com/?a=1&b=2" }]);
+it("escapes verified URLs, emits image sitemap tags and lastmod when present, and avoids persistent sitemap caching", async () => {
+  vi.mocked(sitemapEntries).mockResolvedValue([
+    {
+      url: "https://example.com/?a=1&b=2",
+      lastModified: "2026-12-18T10:00:00Z",
+      image: "https://cdn.shopify.com/mint.jpg?v=1&w=800",
+      imageTitle: "MINT & BREEZE",
+    },
+  ]);
   const r = await GET();
   expect(r.status).toBe(200);
-  expect(await r.text()).toContain("?a=1&amp;b=2");
+  const xml = await r.text();
+  expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+  expect(xml).toContain("?a=1&amp;b=2");
+  expect(xml).toContain("<lastmod>2026-12-18T10:00:00Z</lastmod>");
+  expect(xml).toContain("<image:loc>https://cdn.shopify.com/mint.jpg?v=1&amp;w=800</image:loc>");
+  expect(xml).toContain("<image:title>MINT &amp; BREEZE</image:title>");
   expect(r.headers.get("cache-control")).toBe("no-store");
 });

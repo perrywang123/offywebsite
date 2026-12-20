@@ -1,8 +1,11 @@
 /** Regional inferences require complete fresh rosters for every configured probe country. */
 import { env } from "../../lib/env";
 import { parseRegionList } from "../../lib/geo";
-import { listShopifyProducts, type ShopifyListItem } from "../shopify/catalog";
+import { listShopifyProducts } from "../shopify/catalog";
 import { CatalogUnavailableError } from "../shopify/storefront";
+import { createShortTtlCache } from "../shopify/ttl-cache";
+
+const visibilityCache = createShortTtlCache<VisibilityIndex>(120_000);
 
 export const DEFAULT_REGIONS = [
   "US",
@@ -47,20 +50,24 @@ export function regionCodes(): string[] {
   return parseRegionList(env.SHOPIFY_REGIONS, DEFAULT_REGIONS);
 }
 
-export interface RegionalItem extends ShopifyListItem {
+export interface RegionalItem {
+  handle: string;
   countries: string[];
 }
 
 export interface VisibilityIndex {
   byHandle: Map<string, Set<string>>;
   probed: string[];
+  byCountry: Map<string, string[]>;
 }
 
 export async function getVisibilityIndex(countries: string[]): Promise<VisibilityIndex> {
   const results = await Promise.all(
     countries.map(async (c) => {
       try {
-        return [c, await listShopifyProducts(fetch, c)] as const;
+        // Only ordered handles belong in the TTL cache. Home cards use live product data.
+        const handles = (await listShopifyProducts(fetch, c)).map((item) => item.handle);
+        return [c, handles] as const;
       } catch {
         return [c, null] as const;
       }
@@ -68,17 +75,19 @@ export async function getVisibilityIndex(countries: string[]): Promise<Visibilit
   );
 
   const byHandle = new Map<string, Set<string>>();
+  const byCountry = new Map<string, string[]>();
   const probed: string[] = [];
-  for (const [country, items] of results) {
-    if (!items) continue;
+  for (const [country, handles] of results) {
+    if (!handles) continue;
     probed.push(country);
-    for (const item of items) {
-      const set = byHandle.get(item.handle) ?? new Set<string>();
+    byCountry.set(country, handles);
+    for (const handle of handles) {
+      const set = byHandle.get(handle) ?? new Set<string>();
       set.add(country);
-      byHandle.set(item.handle, set);
+      byHandle.set(handle, set);
     }
   }
-  return { byHandle, probed };
+  return { byHandle, probed, byCountry };
 }
 
 export async function getRegionalProducts(
@@ -90,25 +99,34 @@ export async function getRegionalProducts(
   if (!targetMarkets().includes(cc)) return [];
 
   const scope = codes;
+  const scopeKey = [...scope].sort().join(",");
 
-  const [{ byHandle, probed }, mine] = await Promise.all([
-    getVisibilityIndex(scope),
-    listShopifyProducts(fetch, cc).catch((error) => {
+  const index = await visibilityCache
+    .get(scopeKey, async () => {
+      const fresh = await getVisibilityIndex(scope);
+      // Never cache an incomplete probe — requireComplete callers must fail closed.
+      if (fresh.probed.length !== scope.length) {
+        throw new CatalogUnavailableError();
+      }
+      return fresh;
+    })
+    .catch(async (error) => {
       if (options.requireComplete) throw error;
-      return [] as ShopifyListItem[];
-    }),
-  ]);
+      return getVisibilityIndex(scope);
+    });
+
+  const { byHandle, probed, byCountry } = index;
   if (probed.length < 2 || probed.length !== scope.length || !scope.includes(cc)) {
     if (options.requireComplete) throw new CatalogUnavailableError();
     return [];
   }
 
-  return mine
-    .map((item) => {
-      const seen = byHandle.get(item.handle);
+  return (byCountry.get(cc) ?? [])
+    .map((handle) => {
+      const seen = byHandle.get(handle);
       if (!seen || seen.size === 0) return null;
       if (seen.size >= probed.length) return null;
-      return { ...item, countries: [...seen].sort() };
+      return { handle, countries: [...seen].sort() };
     })
     .filter((x): x is RegionalItem => x !== null);
 }

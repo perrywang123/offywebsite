@@ -1,6 +1,11 @@
 # SEO：当前实现与后续工作
 
-更新：2026-11-18。本轮按用户确认的第一、二批范围实施；Merchant Center 用户已明确暂缓，不能视为已开通。生产发布及 Shopify SEO 补齐证据记录在 [本轮验收](seo-search-visibility-validation.md)。
+更新：2026-12-20。本轮已完成第三批 SERP 展现、结构化商业数据、索引洁净度与 TTFB/LCP 性能止血（见 `openspec/changes/archive/2026-12-20-serp-and-crawl-performance/`）；Merchant Center 仍按用户决定待后续开通。此前第一、二批验收记录见 [本轮验收](seo-search-visibility-validation.md)。
+
+- **SERP 标题与摘要提纯**：普通公仔系列商品（不含周边/托特包/贴纸/赠品）在 Shopify 未填 `seo.title` 时自动附加 `Plush Bag Charm` 品类词，已填则优先沿用 Shopify；搜索元描述与 `Product` JSON-LD 自动剥离独立到货备注与服装固定说明，首句直接展示商品核心卖点。
+- **Merchant Listing 结构化数据与图片搜索**：`Product` JSON-LD 对预购款输出标准 `PreOrder` + `availabilityStarts`；对正价商品输出已核验的全球 `$15 USD` 运费（`OfferShippingDetails`，现货附真实送达天数）与如实的退换货政策链接（`MerchantReturnNotPermitted` + `/policies/returns`）；补齐 `Organization` 法律主体/客服邮箱、`CollectionPage` + `ItemList`（`/products` 与 `/collections/[series]`）及赠品页 `BreadcrumbList`；拉取 Shopify `image.altText` 并提供品类描述回退 `alt`；普通公仔 PDP 新增可抓取原生 `<details>` 规格与配送说明。
+- **索引洁净度与路由**：`/en` 及 `/en/*` 改为 `308` 永久重定向；`robots.txt` 屏蔽 `/r/`、`/discount/`、`/__shopify/`；`sitemap.xml` 聚合多市场（US/GB/SG/HK）去重、排除 `untitled-*` 草稿页（PDP 同步 `noindex, follow`）并输出真实 `updatedAt` `<lastmod>` 与 `<image:image>`；修正 `/bag-charm` H1 拼写空格并补充 `/products` 导流入口。
+- **TTFB / LCP 性能止血（严格不回退本地商业快照）**：对非价格结构型元数据（区域可见性 handle 索引、国家列表、系列元数据）加入严格到期、失败闭环的短 TTL 并发合并缓存；收窄嵌套 `collections(first: 25)` 查询复杂度；`ProductGrid` 首屏前 4 张卡解除 `<Reveal>` 隐藏并为首 2 张加 `priority`；首页 1.8 MB `collab-ips.png` 改为 `next/image`。
 
 首页、商品列表、三个系列、About、故事、FAQ 和新品预告现在使用经确认的搜索文案；各页有自己的 canonical、英文 alternate 和 OG 标题/摘要/URL。站内商品名称、价格、图片、市场和结账逻辑不随搜索文案更改。新搜索图标采用用户提供的完整黑白 OFFY Logo，等比生成 96×96 PNG，Header 横版 Logo 保持原样。
 

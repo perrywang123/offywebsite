@@ -16,13 +16,13 @@ const intlMiddleware = createMiddleware(routing);
  *
  * 用 308 而不是 307:这是永久性的 URL 变更,权重与浏览器缓存都该交给新地址。
  */
-function redirectZhPrefix(request: NextRequest): NextResponse | null {
+function redirectLocalePrefix(request: NextRequest, prefix: "/zh" | "/en"): NextResponse | null {
   const { pathname } = request.nextUrl;
-  if (pathname !== "/zh" && !pathname.startsWith("/zh/")) return null;
+  if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return null;
 
   // 只复制 pathname 与原有 query(`clone()` 已带上 search),不引入新参数。
   const url = request.nextUrl.clone();
-  const stripped = pathname.slice("/zh".length);
+  const stripped = pathname.slice(prefix.length);
   url.pathname = stripped === "" ? "/" : stripped;
   return NextResponse.redirect(url, 308);
 }
@@ -38,10 +38,14 @@ export default function middleware(request: NextRequest) {
     path.startsWith("/r/")
   )
     return NextResponse.next();
-  // 先处理历史 `/zh` 前缀,再交给 next-intl(它会 rewrite `/products` → `/en/products`,
-  // 并把 `/en/products` 307 收敛到 `/products`)。
+  // 先处理历史 `/zh` 与 `/en` 前缀(统一 308 永久重定向到无前缀规范 URL,传递完整权重),
+  // 再交给 next-intl rewrite `/products` → `/en/products`。
   request.headers.set("x-offy-request-path", request.nextUrl.pathname + request.nextUrl.search);
-  return redirectZhPrefix(request) ?? intlMiddleware(request);
+  return (
+    redirectLocalePrefix(request, "/zh") ??
+    redirectLocalePrefix(request, "/en") ??
+    intlMiddleware(request)
+  );
 }
 
 export const config = {

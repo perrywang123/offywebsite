@@ -205,13 +205,23 @@ describe("/collections/<series> · JSON-LD(BreadcrumbList)", () => {
 vi.mock("@/server/series-navigation/product-order", () => ({
   publishedOrder: (gid: string) => (gid === "gid://shopify/Collection/77" ? ["2", "3"] : []),
 }));
-it("renders an independent sequence with sold items last for direct series routes", async () => {
+it("renders an independent sequence with sold items last and emits CollectionPage ItemList JSON-LD", async () => {
   mockState.showMembers = true;
   try {
-    const { getByTestId } = render(
+    const { container, getByTestId } = render(
       await SeriesPage({ params: Promise.resolve({ locale: "en", series: "playful-life" }) }),
     );
     expect(getByTestId("product-grid")).toHaveTextContent("3,1,2");
+    const scripts = [...container.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+      JSON.parse(s.textContent ?? ""),
+    );
+    expect(scripts[0]["@type"]).toBe("BreadcrumbList");
+    const collection = scripts.find((s) => s["@type"] === "CollectionPage");
+    expect(collection).toMatchObject({
+      "@type": "CollectionPage",
+      name: "Playful Life",
+      mainEntity: { "@type": "ItemList", numberOfItems: 3 },
+    });
   } finally {
     mockState.showMembers = false;
   }

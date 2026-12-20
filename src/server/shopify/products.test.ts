@@ -239,13 +239,14 @@ describe("fetchProductData", () => {
       data: {
         product: {
           title: "offy_redrush",
+          updatedAt: "2026-12-18T12:00:00Z",
           description: "A cool sporty Offy.",
           descriptionHtml: "<p><b>A cool sporty Offy.</b></p><p><span>Body copy here.</span></p>",
           availableForSale: true,
           images: {
             nodes: [
-              { url: "https://cdn.shopify.com/a.jpg" },
-              { url: "https://cdn.shopify.com/b.jpg" },
+              { url: "https://cdn.shopify.com/a.jpg", altText: "Neon Rush front" },
+              { url: "https://cdn.shopify.com/b.jpg", altText: null },
             ],
           },
           // @inContext(US) 下返回 USD 价
@@ -267,12 +268,14 @@ describe("fetchProductData", () => {
     expect(data).toEqual({
       productId: "gid://shopify/Product/1",
       title: "offy_redrush",
+      updatedAt: "2026-12-18T12:00:00Z",
       description: "A cool sporty Offy.",
       descriptionBlocks: [
         { text: "A cool sporty Offy.", bold: true },
         { text: "Body copy here.", bold: false },
       ],
       images: ["https://cdn.shopify.com/a.jpg", "https://cdn.shopify.com/b.jpg"],
+      imageAlts: ["Neon Rush front", null],
       priceCents: 4500,
       currency: "USD",
       variantId: "gid://shopify/ProductVariant/1",
@@ -280,6 +283,9 @@ describe("fetchProductData", () => {
       collectionHandles: ["outdoor-sporty系列"],
       sku: "NEON-RUSH-01",
     });
+    const { query } = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body));
+    expect(query).toContain("altText");
+    expect(query).toContain("updatedAt");
   });
 
   it("returns empty descriptionBlocks when descriptionHtml is missing", async () => {

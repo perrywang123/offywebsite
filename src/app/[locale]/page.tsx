@@ -282,10 +282,16 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             {t("collabCta")}
           </Link>
         </Reveal>
-        {/* 14 OF 造型头像图(PSD 矢量智能对象,透明底) */}
+        {/* 14 OF 造型头像图(PSD 矢量智能对象,透明底;经 next/image 自动压缩输出 WebP/AVIF) */}
         <Reveal className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/home/collab-ips.png" alt={t("collabTitle")} className="w-full" />
+          <Image
+            src="/assets/home/collab-ips.png"
+            alt={t("collabTitle")}
+            width={2858}
+            height={1060}
+            sizes="100vw"
+            className="h-auto w-full"
+          />
         </Reveal>
       </section>
 

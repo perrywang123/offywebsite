@@ -333,7 +333,10 @@ describe("PDP · 同系列小图条已移除(诉求 4)", () => {
     expect(galleryButtons).toHaveLength(CURRENT.images.length);
     expect(galleryButtons[0]).toHaveAttribute("aria-current", "true");
     // 主图当前是 images[0]
-    expect(screen.getByAltText("LADY PEARL")).toHaveAttribute("src", CURRENT.images[0]);
+    expect(screen.getByAltText("LADY PEARL – OFFY plush bag charm")).toHaveAttribute(
+      "src",
+      CURRENT.images[0],
+    );
   });
 
   it("shows every same-series product beyond six in the original response order", async () => {
@@ -478,7 +481,7 @@ describe("PDP · JSON-LD(Product + BreadcrumbList)", () => {
       brand: { "@type": "Brand", name: "is.offy" },
     });
     expect(ld.image).toEqual(CURRENT.images.map((image) => `${SITE_URL}${image}`));
-    expect(ld.offers).toEqual({
+    expect(ld.offers).toMatchObject({
       "@type": "Offer",
       url: `${SITE_URL}/products/lady-pearl`,
       price: "49.90",
@@ -486,6 +489,15 @@ describe("PDP · JSON-LD(Product + BreadcrumbList)", () => {
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@id": `${SITE_URL}/#organization` },
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: { "@type": "MonetaryAmount", value: "15.00", currency: "USD" },
+      },
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+        merchantReturnLink: `${SITE_URL}/policies/returns`,
+      },
     });
   });
 
@@ -626,9 +638,15 @@ describe("scheduled product details", () => {
     expect(screen.getByText(scheduled.description.en)).toBeVisible();
     expect(screen.getByRole("link", { name: "Playful Life" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Product specifications" })).toBeVisible();
-    expect(screen.getByAltText(scheduled.name.en)).toHaveAttribute("src", scheduled.images[0]);
+    expect(screen.getByAltText("SNOW WHITE – OFFY plush bag charm")).toHaveAttribute(
+      "src",
+      scheduled.images[0],
+    );
     fireEvent.click(screen.getByRole("button", { name: "SNOW WHITE 2" }));
-    expect(screen.getByAltText(scheduled.name.en)).toHaveAttribute("src", scheduled.images[1]);
+    expect(screen.getByAltText("SNOW WHITE – OFFY plush bag charm view 2")).toHaveAttribute(
+      "src",
+      scheduled.images[1],
+    );
     expect(container.querySelector("time")).toHaveAttribute("datetime", "2090-11-26T00:00:00.000Z");
     expect(screen.getByRole("timer")).toBeVisible();
     expect(screen.queryByTestId("pdp-buybar")).toBeNull();
@@ -716,7 +734,10 @@ describe("scheduled product details", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Check availability" })).toBeNull();
-    expect(screen.getByAltText(scheduled.name.en)).toHaveAttribute("src", scheduled.images[1]);
+    expect(screen.getByAltText("SNOW WHITE – OFFY plush bag charm view 2")).toHaveAttribute(
+      "src",
+      scheduled.images[1],
+    );
     expect(screen.getAllByRole("button", { name: "Buy Now" })[0]).toBeEnabled();
     expect(screen.getAllByText("£37.90")).toHaveLength(2);
     expect(jsonLdOfType(container, "Product").offers).toMatchObject({
@@ -870,6 +891,45 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
     const { container } = await renderPdp("en", IN_STOCK.code);
     expect(container.querySelector("[data-product-delivery]")).toBeNull();
     expect(screen.getByText(mixed)).toBeVisible();
+  });
+
+  it("sets noindex, follow on untitled-* draft handles while keeping the page accessible", async () => {
+    pdpState.product = {
+      ...IN_STOCK,
+      code: "untitled-nov-22-at-12-31-am",
+      slug: "untitled-nov-22-at-12-31-am",
+      series: "merch",
+      name: { en: "FREE OFFY GLASSES | Creator Exclusive Gift", zh: "" },
+    };
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: "en", code: "untitled-nov-22-at-12-31-am" }),
+    });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+  });
+
+  it("emits PreOrder JSON-LD on purchasable restocking products and BreadcrumbList on order gift PDPs", async () => {
+    pdpState.product = {
+      ...IN_STOCK,
+      purchaseStatus: { kind: "restocking", expectedShipDate: "2027-01-07" },
+    };
+    const { container, unmount } = await renderPdp("en", IN_STOCK.code);
+    expect(jsonLdOfType(container, "Product").offers).toMatchObject({
+      availability: "https://schema.org/PreOrder",
+      availabilityStarts: "2027-01-07",
+    });
+    unmount();
+
+    pdpState.product = {
+      ...CURRENT,
+      code: "swan-princess",
+      slug: "swan-princess",
+      name: { en: "SWAN QUEEN", zh: "SWAN QUEEN" },
+      shopifyVariantId: "gid://shopify/ProductVariant/999",
+    };
+    const giftView = await renderPdp("en", "swan-princess");
+    expect(jsonLdOfType(giftView.container, "BreadcrumbList")).toMatchObject({
+      "@type": "BreadcrumbList",
+    });
   });
 });
 
