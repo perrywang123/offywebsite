@@ -55,8 +55,10 @@ describe("bag shipping notices", () => {
     (qty, currency, total) => {
       showBag(qty, currency);
       const footer = screen.getByText("Subtotal").closest("footer")!;
-      const worldwide = within(footer).getByText("Worldwide shipping: $15 USD per order.");
-      const us = within(footer).getByText("For US orders of 3+ OFFYs, shipping is $20 USD.");
+      const worldwide = within(footer).getByText("Shipping starts at $15 USD.");
+      const us = within(footer).getByText(
+        "US rates depend on order value. Final rate at checkout.",
+      );
       const checkout = within(footer).getByRole("button", { name: "Checkout" });
       expect(within(footer).getByText(total)).toBeInTheDocument();
       expect(screen.getByText("Subtotal").compareDocumentPosition(worldwide)).toBe(
@@ -70,7 +72,7 @@ describe("bag shipping notices", () => {
   it("preserves the existing empty-bag presentation", () => {
     showBag(1, "USD", false);
     expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
-    expect(screen.queryByText("Worldwide shipping: $15 USD per order.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Shipping starts at $15 USD.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Checkout" })).not.toBeInTheDocument();
   });
 });

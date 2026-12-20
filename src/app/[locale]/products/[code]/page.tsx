@@ -1,3 +1,4 @@
+import { deliveryForDestination } from "@/lib/shipping-guidance";
 import { publishedOrder } from "@/server/series-navigation/product-order";
 import { arrangeSeries } from "@/lib/catalog/series-product-order";
 import { priorityFacts } from "@/lib/catalog/product-priority";
@@ -252,9 +253,13 @@ export default async function ProductDetailPage({
     !product.isUpcoming &&
     !product.purchaseStatus &&
     !product.isQuoteOnly;
-  const { estimatedDelivery, description: descriptionParagraphs } = canShowInStockDelivery
-    ? extractEstimatedDelivery(stylingRemaining, product.estimatedDelivery)
-    : { estimatedDelivery: undefined, description: stylingRemaining };
+  const { estimatedDelivery: originalDelivery, description: descriptionParagraphs } =
+    canShowInStockDelivery
+      ? extractEstimatedDelivery(stylingRemaining, product.estimatedDelivery)
+      : { estimatedDelivery: undefined, description: stylingRemaining };
+  const estimatedDelivery = product.estimatedDelivery
+    ? originalDelivery
+    : deliveryForDestination(originalDelivery, country);
   const siblings = (
     useGroup ? arrangeSeries(relatedProducts, order, priorityFacts) : relatedProducts
   ).filter((p) => p.code !== product.code);

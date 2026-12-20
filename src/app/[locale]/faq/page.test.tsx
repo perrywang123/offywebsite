@@ -70,17 +70,17 @@ function detailsFor(question: string): HTMLDetailsElement {
 const answerLines = (blocks: FaqBlock[]) => blocks.map((b) => b.map((s) => s.text).join(""));
 
 describe("/faq 页面渲染", () => {
-  it("运费问题排在 Shipping 首位且默认折叠,原文保留三段", async () => {
+  it("运费问题排在 Shipping 首位且默认折叠,列出全部四档运费", async () => {
     const { container } = await renderFaq("en");
     const details = detailsFor("How much does shipping cost?");
     expect(container.querySelector("details")).toBe(details);
     expect(details).not.toHaveAttribute("open");
     expect(details.querySelector("summary")?.textContent).toContain("Q1:");
-    expect([...details.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "We ship worldwide for $15 USD per order.",
-      "For US deliveries only, shipping is $20 USD when you order 3 or more OFFYs.",
-      "Shipping is charged once per order.",
-    ]);
+    expect([...details.querySelectorAll("p")].map((p) => p.textContent)).toEqual(
+      answerLines(faqParts[0].items[0].a),
+    );
+    expect(details).toHaveTextContent("$600.01 and above — $100");
+    expect(details).not.toHaveTextContent("3 or more OFFYs");
     expect(
       detailsFor("How long will it take for my order to be dispatched?").querySelector("summary")
         ?.textContent,
@@ -105,7 +105,7 @@ describe("/faq 页面渲染", () => {
     expect(strongTexts).toContain("Tracking Update Gaps:");
     expect(strongTexts).toContain("Encrypted Transmission:");
     // 行内强调
-    expect(strongTexts).toContain("72-hour processing");
+    expect(strongTexts).toContain("after dispatch");
     expect(strongTexts).toContain("14 calendar days of delivery");
     // 配送区域名
     expect(strongTexts).toContain("Mainland China & Hong Kong");
@@ -120,14 +120,12 @@ describe("/faq 页面渲染", () => {
     await renderFaq("en");
     const details = detailsFor("How long does shipping take to my destination?");
     const line = [...details.querySelectorAll("p")].find((p) =>
-      p.textContent?.startsWith("Mainland China & Hong Kong:"),
+      p.textContent?.startsWith("Mainland China & Hong Kong —"),
     );
     expect(line).toBeDefined();
     const strong = line?.querySelector("strong");
     expect(strong?.textContent).toBe("Mainland China & Hong Kong"); // 冒号不在 <strong> 里
-    expect(line?.textContent).toBe(
-      "Mainland China & Hong Kong: Transit takes approx. 3–7 business days (Total: approx. 6–10 business days)",
-    );
+    expect(line?.textContent).toBe("Mainland China & Hong Kong — 3–7 business days");
   });
 
   it("换行:同一 Q 下的多段各自渲染成一个 <p>(Q3 共 7 段)", async () => {
@@ -136,18 +134,14 @@ describe("/faq 页面渲染", () => {
     const lines = [...details.querySelectorAll("p")].map((p) => p.textContent);
     expect(lines).toEqual(answerLines(faqParts[0].items[2].a));
     expect(lines).toHaveLength(7);
-    expect(lines[0]).toBe(
-      "Estimated delivery windows below include our 72-hour processing, followed by the respective transit times by region:",
-    );
+    expect(lines[0]).toBe("These estimates start after dispatch.");
     expect(lines[6]).toMatch(/^Please note: Transit times are estimates/);
   });
 
   it("新增的 Oceania 一行在渲染里存在,旧的 Hong Kong, Macau & Taiwan 已消失", async () => {
     const { container } = await renderFaq("en");
     const text = container.textContent ?? "";
-    expect(text).toContain(
-      "Oceania (Australia, New Zealand): Transit takes approx. 8–18 business days (Total: approx. 11–21 business days)",
-    );
+    expect(text).toContain("Oceania (Australia and New Zealand) — 8–18 business days");
     expect(text).not.toContain("Hong Kong, Macau & Taiwan");
   });
 
@@ -235,12 +229,12 @@ describe("/faq · JSON-LD(FAQPage)", () => {
     });
 
     const shipping = questions[0].acceptedAnswer as Record<string, unknown>;
-    expect(shipping.text).toBe(
-      "We ship worldwide for $15 USD per order.\nFor US deliveries only, shipping is $20 USD when you order 3 or more OFFYs.\nShipping is charged once per order.",
-    );
+    expect(shipping.text).toContain("$120.01–$350 — $20");
+    expect(shipping.text).toContain("$350.01–$600 — $60");
+    expect(shipping.text).not.toMatch(/3 or more OFFYs/);
     // 原发货问题顺延,加粗导语继续以纯文本出现。
     const dispatch = questions[1].acceptedAnswer as Record<string, unknown>;
-    expect(dispatch.text).toMatch(/^In-Stock Items: Our processing time is up to 72 hours/);
+    expect(dispatch.text).toMatch(/^In-Stock Items: We’ll email you a tracking number/);
   });
 
   it("全站 URL 用 SITE_URL 的绝对地址(答案里没有相对链接)", async () => {

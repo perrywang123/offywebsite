@@ -113,3 +113,18 @@ describe("product-detail-content schema & defaults", () => {
     ).toThrow();
   });
 });
+
+it("upgrades only an exact saved default shipping paragraph, preserving custom copy", () => {
+  const content = defaultProductDetailContent();
+  const shipping = content.specs.items[2];
+  const current = shipping.body;
+  expect(current).not.toContain("72 hours");
+  expect(current).toContain("US rates depend on order value");
+  shipping.body =
+    "Worldwide shipping $15 USD per order ($20 USD for US orders of 3+ OFFYs). In-stock orders process within 72 hours (Mon–Sat, excluding public holidays).";
+  const load = () =>
+    productDetailContentVersionSchema.parse({ revision: 1, content }).content.specs.items[2].body;
+  expect(load()).toBe(current);
+  shipping.body = "See checkout for shipping.";
+  expect(load()).toBe(shipping.body);
+});

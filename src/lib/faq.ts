@@ -1,3 +1,5 @@
+import { transitRegions, transitWindow } from "./shipping-guidance";
+
 /**
  * 独立站 Q&A 内容(final 版)。
  *
@@ -13,7 +15,7 @@
  * 机械清洗(不改写正文):删掉批注锚点残留的空括号(`locked()`→`locked`、
  * `cm()`→`cm`),并去掉行尾多余空格、折叠段内连续空白。
  *
- * 2026-11-09 按所有者最终确认新增运费 Q1，其余审核稿正文保持原样。
+ * 配送部分的前三项已按当前美国订单金额和各区域发出后运输时效更新。
  * 三个部分共 11 条。文案只有英文(与政策页同理:法务相邻内容不做机翻)。
  * 展示页:`src/app/[locale]/faq/page.tsx`;页脚入口在「Policies & Contact」组。
  */
@@ -49,13 +51,16 @@ export const faqParts: FaqPart[] = [
       {
         q: "How much does shipping cost?",
         a: [
-          [{ text: "We ship worldwide for $15 USD per order." }],
+          [{ text: "US shipping depends on your order total in USD." }],
+          [{ text: "Up to $120", bold: true }, { text: " — $15" }],
+          [{ text: "$120.01–$350", bold: true }, { text: " — $20" }],
+          [{ text: "$350.01–$600", bold: true }, { text: " — $60" }],
+          [{ text: "$600.01 and above", bold: true }, { text: " — $100" }],
           [
             {
-              text: "For US deliveries only, shipping is $20 USD when you order 3 or more OFFYs.",
+              text: "Standard shipping to other supported destinations is $15 USD per order. Confirm your final rate at checkout.",
             },
           ],
-          [{ text: "Shipping is charged once per order." }],
         ],
       },
       {
@@ -63,16 +68,12 @@ export const faqParts: FaqPart[] = [
         a: [
           [
             { text: "In-Stock Items:", bold: true },
-            { text: " Our processing time is up to " },
-            { text: "72 hours", bold: true },
-            {
-              text: " (Monday through Saturday, excluding public holidays) before your order is dispatched. Orders placed over weekends or public holidays will be processed starting on the next business day.",
-            },
+            { text: " We’ll email you a tracking number when your order ships." },
           ],
           [
             { text: "Pre-Order Items:", bold: true },
             {
-              text: " Pre-orders will be dispatched according to the estimated release date stated on the product page.",
+              text: " Check the product page for the estimated ship date. If your order also includes in-stock items, we may ship everything together.",
             },
           ],
         ],
@@ -81,40 +82,14 @@ export const faqParts: FaqPart[] = [
         q: "How long does shipping take to my destination?",
         a: [
           [
-            { text: "Estimated delivery windows below include our " },
-            { text: "72-hour processing", bold: true },
-            { text: ", followed by the respective transit times by region:" },
+            { text: "These estimates start " },
+            { text: "after dispatch", bold: true },
+            { text: "." },
           ],
-          [
-            { text: "Mainland China & Hong Kong", bold: true },
-            {
-              text: ": Transit takes approx. 3–7 business days (Total: approx. 6–10 business days)",
-            },
-          ],
-          [
-            { text: "Southeast Asia", bold: true },
-            {
-              text: " (Singapore, Malaysia, Thailand and etc.): Transit takes approx. 5–10 business days (Total: approx. 8–13 business days)",
-            },
-          ],
-          [
-            { text: "Europe", bold: true },
-            {
-              text: "(UK): Transit takes approx. 7–14 business days (Total: approx. 10–17 business days)",
-            },
-          ],
-          [
-            { text: "North America", bold: true },
-            {
-              text: " (United States, Canada): Transit takes approx. 8–18 business days (Total: approx. 11–21 business days)",
-            },
-          ],
-          [
-            { text: "Oceania", bold: true },
-            {
-              text: " (Australia, New Zealand): Transit takes approx. 8–18 business days (Total: approx. 11–21 business days)",
-            },
-          ],
+          ...transitRegions.map((region) => [
+            { text: region.label, bold: true },
+            { text: region.detail + " — " + transitWindow(region) },
+          ]),
           [
             {
               text: "Please note: Transit times are estimates provided in good faith and are not guaranteed. Delivery to remote or outlying areas, or during peak shopping seasons (such as Black Friday and Christmas), may require additional time.",

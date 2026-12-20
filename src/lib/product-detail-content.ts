@@ -163,10 +163,24 @@ export const productDetailContentSchema = z
     });
   });
 
-export const productDetailContentVersionSchema = z.strictObject({
-  revision: z.number().int().nonnegative(),
-  content: productDetailContentSchema,
-});
+const legacyShippingCopy =
+  "Worldwide shipping $15 USD per order ($20 USD for US orders of 3+ OFFYs). In-stock orders process within 72 hours (Mon–Sat, excluding public holidays).";
+const defaultShippingCopy =
+  "Shipping starts at $15 USD. US rates depend on order value. Estimated US delivery is 10–20 business days after dispatch. Check your final rate at checkout.";
+
+export const productDetailContentVersionSchema = z
+  .strictObject({
+    revision: z.number().int().nonnegative(),
+    content: productDetailContentSchema,
+  })
+  .transform((version) => {
+    // Parsing produces a fresh object. Only migrate the old, unedited default at read time.
+    for (const item of version.content.specs.items) {
+      if (item.id === "shipping" && item.body === legacyShippingCopy)
+        item.body = defaultShippingCopy;
+    }
+    return version;
+  });
 
 export type ProductDetailGuideItem = z.infer<typeof guideItemSchema>;
 export type ProductDetailSpecItem = z.infer<typeof specItemSchema>;
@@ -220,7 +234,7 @@ export function defaultProductDetailContent(): ProductDetailContent {
         {
           id: "shipping",
           label: "Shipping",
-          body: "Worldwide shipping $15 USD per order ($20 USD for US orders of 3+ OFFYs). In-stock orders process within 72 hours (Mon–Sat, excluding public holidays).",
+          body: defaultShippingCopy,
           linkLabel: "Shipping & FAQs",
           linkHref: "/faq",
           enabled: true,

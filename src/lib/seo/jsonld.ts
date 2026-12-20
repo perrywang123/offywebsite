@@ -1,3 +1,4 @@
+import { transitFor, transitWindow } from "@/lib/shipping-guidance";
 import {
   MERCHANT_COUNTRIES as PUBLISHED_SHIPPING_COUNTRIES,
   type MerchantCountry,
@@ -80,17 +81,6 @@ function localizedProductName(product: Product, locale: string): string {
   return name || product.code;
 }
 
-function parseDeliveryDayRange(window?: string): { min: number; max: number } | undefined {
-  if (!window) return undefined;
-  const match =
-    /(\d{1,3})\s*[-–—]\s*(\d{1,3})\s+(?:(?:calendar|business|working)\s+)?days?\b/i.exec(window);
-  if (!match) return undefined;
-  const min = Number(match[1]);
-  const max = Number(match[2]);
-  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return undefined;
-  return { min, max };
-}
-
 /**
  * 商品详情页的 Product + Offer。
  *
@@ -124,9 +114,14 @@ export function productJsonLd({
       : "https://schema.org/InStock";
 
   const isPaidOrdinaryOffer = product.priceCents > 0 && !product.isQuoteOnly;
-  const dayRange = !restocking ? parseDeliveryDayRange(estimatedDelivery) : undefined;
+  const region = country && !restocking && product.isAvailable ? transitFor(country) : undefined;
+  // A full order-to-delivery window cannot be split into handling and transit days.
+  const dayRange =
+    region && estimatedDelivery === transitWindow(region) + " after dispatch" ? region : undefined;
   const shippingDetails =
-    isPaidOrdinaryOffer && country !== "US"
+    isPaidOrdinaryOffer &&
+    country !== "US" &&
+    (!country || PUBLISHED_SHIPPING_COUNTRIES.some((cc) => cc === country))
       ? {
           "@type": "OfferShippingDetails",
           shippingRate: {
@@ -136,22 +131,16 @@ export function productJsonLd({
           },
           shippingDestination: {
             "@type": "DefinedRegion",
-            addressCountry: PUBLISHED_SHIPPING_COUNTRIES.filter((cc) => cc !== "US"),
+            addressCountry: country ?? PUBLISHED_SHIPPING_COUNTRIES.filter((cc) => cc !== "US"),
           },
           ...(dayRange
             ? {
                 deliveryTime: {
                   "@type": "ShippingDeliveryTime",
-                  handlingTime: {
-                    "@type": "QuantitativeValue",
-                    minValue: 1,
-                    maxValue: 3,
-                    unitCode: "DAY",
-                  },
                   transitTime: {
                     "@type": "QuantitativeValue",
-                    minValue: Math.max(1, dayRange.min - 3),
-                    maxValue: Math.max(dayRange.min, dayRange.max - 1),
+                    minValue: dayRange.min,
+                    maxValue: dayRange.max,
                     unitCode: "DAY",
                   },
                 },

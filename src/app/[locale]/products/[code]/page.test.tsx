@@ -819,14 +819,17 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
       const notice = container.querySelector("[data-product-delivery]");
       expect(notice).not.toBeNull();
       expect(screen.getAllByText("In stock")).toHaveLength(1);
-      expect(within(notice as HTMLElement).getByText("10–15 calendar days")).toBeVisible();
+      expect(
+        within(notice as HTMLElement).getByText("10–20 business days after dispatch"),
+      ).toBeVisible();
       expect(within(notice as HTMLElement).getByText("Estimated delivery")).toBeInTheDocument();
       expect(within(notice as HTMLElement).getByText("Est. delivery")).toBeInTheDocument();
 
       // Must NOT duplicate in the mobile sticky buy bar
       const stickyBar = screen.getByTestId("pdp-buybar");
       expect(within(stickyBar).queryByText("In stock")).toBeNull();
-      expect(within(stickyBar).queryByText("10–15 calendar days")).toBeNull();
+      expect(within(stickyBar).queryByText("10–20 business days after dispatch")).toBeNull();
+      expect(container.textContent).not.toContain("10–15 calendar days");
 
       // Standalone delivery paragraph removed; story & styling preserved
       expect(screen.queryByText(deliveryLine)).toBeNull();
@@ -925,6 +928,8 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
     expect(details?.hasAttribute("open")).toBe(false);
     expect(details?.textContent).toContain("18 cm");
     expect(details?.textContent).toContain("$15 USD");
+    expect(details?.textContent).toContain("US rates depend on order value");
+    expect(details?.textContent).not.toContain("3+ OFFYs");
     expect(details?.querySelector('a[href="/faq"]')).not.toBeNull();
     expect(details?.querySelector('a[href="/policies/returns"]')).not.toBeNull();
   });

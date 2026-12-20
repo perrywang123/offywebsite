@@ -86,19 +86,29 @@ describe("productJsonLd", () => {
     expect(offersOf(undated)).not.toHaveProperty("availabilityStarts");
   });
 
-  it("includes ShippingDeliveryTime only when a verified in-stock delivery range is supplied", () => {
-    const withRange = productJsonLd({
+  it("does not infer transit from a calendar-day total or assign it to other countries", () => {
+    const ld = productJsonLd({
       product: PRODUCT,
       locale: "en",
       siteUrl: SITE,
+      country: "GB",
       estimatedDelivery: "10–15 calendar days",
     });
-    expect(offersOf(withRange).shippingDetails).toMatchObject({
-      deliveryTime: {
-        "@type": "ShippingDeliveryTime",
-        handlingTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" },
-        transitTime: { "@type": "QuantitativeValue", minValue: 7, maxValue: 14, unitCode: "DAY" },
-      },
+    expect(offersOf(ld).shippingDetails).not.toHaveProperty("deliveryTime");
+  });
+
+  it("reports the verified local transit range separately from dispatch", () => {
+    const ld = productJsonLd({
+      product: PRODUCT,
+      locale: "en",
+      siteUrl: SITE,
+      country: "SG",
+      estimatedDelivery: "4–10 business days after dispatch",
+    });
+    expect(offersOf(ld).shippingDetails).not.toHaveProperty("deliveryTime.handlingTime");
+    expect(offersOf(ld).shippingDetails).toMatchObject({
+      shippingDestination: { addressCountry: "SG" },
+      deliveryTime: { transitTime: { minValue: 4, maxValue: 10, unitCode: "DAY" } },
     });
   });
 
@@ -341,7 +351,8 @@ describe("faqJsonLd", () => {
 
     // Spot-check that the bold lead is present as plain text, not markup.
     const dispatch = questions[1].acceptedAnswer as Record<string, unknown>;
-    expect(dispatch.text).toMatch(/^In-Stock Items: Our processing time is up to 72 hours/);
+    expect(JSON.stringify(questions)).not.toMatch(/72 hours|72-hour/);
+    expect(dispatch.text).toMatch(/^In-Stock Items: We’ll email you a tracking number/);
   });
 });
 
@@ -385,6 +396,6 @@ it("leaves US order-value shipping to the account rules on all offers", () => {
     offersOf(productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE, country }));
   expect(ld("US")).not.toHaveProperty("shippingDetails");
   expect(ld("GB").shippingDetails).toMatchObject({
-    shippingDestination: { addressCountry: expect.not.arrayContaining(["US"]) },
+    shippingDestination: { addressCountry: "GB" },
   });
 });

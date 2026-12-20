@@ -58,10 +58,14 @@ export const CONTACT_INFO: {
   intro:
     "If you have any questions, feedback, or notices concerning these Terms, our policies, or any order, please reach out to us at:",
   rows: [
-    { label: { zh: "公司实体", en: "Entity" }, value: "Whimcore Cultural Creative Co., Limited (Company No. 81264514)" },
+    {
+      label: { zh: "公司实体", en: "Entity" },
+      value: "Whimcore Cultural Creative Co., Limited (Company No. 81264514)",
+    },
     {
       label: { zh: "注册地址", en: "Registered Office" },
-      value: "Unit B32, 11/F., Wong King Industrial Building, No. 2 Tai Yau Street, San Po Kong, Hong Kong",
+      value:
+        "Unit B32, 11/F., Wong King Industrial Building, No. 2 Tai Yau Street, San Po Kong, Hong Kong",
     },
     {
       label: { zh: "客服邮箱", en: "Customer Support Email" },
@@ -76,8 +80,7 @@ export const CONTACT_INFO: {
       href: "https://www.instagram.com/is.offy",
     },
   ],
-  note:
-    "(Please include your order number and full name in all order-related correspondence so we can assist you promptly. Responses are typically provided within 24–48 business hours.)",
+  note: "(Please include your order number and full name in all order-related correspondence so we can assist you promptly. Responses are typically provided within 24–48 business hours.)",
 };
 
 export interface Policy {
@@ -99,6 +102,23 @@ export function isPolicyHandle(value: string): value is PolicyHandle {
 interface ShopPolicyNode {
   title?: string | null;
   body?: string | null;
+}
+
+// Presentation only. Exact fragments leave any revised policy and tracking scan times alone.
+function currentShippingCopy(html: string): string {
+  return html
+    .replace(
+      "2.1 <b>We dispatch within 72 hours.</b> Orders are processed, picked, packed and handed to the carrier for international dispatch within <b>seventy-two (72) hours</b> of order placement and payment confirmation, Monday to Saturday (excluding Hong Kong and mainland China public holidays).",
+      "2.1 We process orders after payment confirmation, Monday to Saturday (excluding Hong Kong and mainland China public holidays).",
+    )
+    .replace(
+      "For example, an order to the United States will typically arrive within approximately <b>13–24 business days</b> from order placement (72-hour dispatch plus 8–15 business days in transit), subject to the caveats in this Policy.",
+      "For US orders, estimated delivery is <b>10–20 business days after dispatch</b>.",
+    )
+    .replace(
+      "7.4 <b>Address changes.</b> Because orders are processed within 72 hours, address changes are only possible before dispatch.",
+      "7.4 <b>Address changes.</b> Address changes are only possible before dispatch.",
+    );
 }
 
 /**
@@ -132,13 +152,19 @@ async function fetchShopifyPolicies(
     data?: { shop?: Record<string, ShopPolicyNode | null> };
     errors?: unknown;
   };
-  if (json.errors) throw new ShopifyError(`policy query errors: ${JSON.stringify(json.errors).slice(0, 300)}`);
+  if (json.errors)
+    throw new ShopifyError(`policy query errors: ${JSON.stringify(json.errors).slice(0, 300)}`);
 
   const shop = json.data?.shop ?? {};
   const out: Partial<Record<PolicyHandle, string>> = {};
-  for (const [handle, field] of Object.entries(SHOPIFY_POLICY_FIELD) as Array<[PolicyHandle, string]>) {
+  for (const [handle, field] of Object.entries(SHOPIFY_POLICY_FIELD) as Array<
+    [PolicyHandle, string]
+  >) {
     const body = shop[field]?.body;
-    if (body) out[handle] = sanitizePolicyHtml(body);
+    if (body) {
+      const html = sanitizePolicyHtml(body);
+      out[handle] = handle === "shipping" ? currentShippingCopy(html) : html;
+    }
   }
   return out;
 }
@@ -147,7 +173,10 @@ async function fetchShopifyPolicies(
  * 取单个政策。联系信息直接返回静态内容;其余四个走 Shopify,
  * 不可达时 `bodyHtml` 为 null(页面据此显示兜底提示,不白屏)。
  */
-export async function getPolicy(handle: PolicyHandle, fetchImpl: typeof fetch = fetch): Promise<Policy> {
+export async function getPolicy(
+  handle: PolicyHandle,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Policy> {
   if (handle === "contact") {
     return { handle, bodyHtml: null, source: "static" };
   }

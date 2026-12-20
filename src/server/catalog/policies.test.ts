@@ -77,3 +77,23 @@ describe("政策数据层(Shopify 书面政策)", () => {
     expect(POLICY_HANDLES).toEqual(["returns", "privacy", "terms", "shipping", "contact"]);
   });
 });
+
+it("corrects only the known US example on the storefront after sanitization", async () => {
+  const example =
+    "For example, an order to the United States will typically arrive within approximately <b>13–24 business days</b> from order placement (72-hour dispatch plus 8–15 business days in transit), subject to the caveats in this Policy.";
+  const payload = (body: string) =>
+    mockFetch({ data: { shop: { shippingPolicy: { body }, refundPolicy: { body } } } });
+  const legacy =
+    "<p>2.1 <b>We dispatch within 72 hours.</b> Orders are processed, picked, packed and handed to the carrier for international dispatch within <b>seventy-two (72) hours</b> of order placement and payment confirmation, Monday to Saturday (excluding Hong Kong and mainland China public holidays).</p><p>2.3 Tracking may take 24–72 hours.</p><p>7.4 <b>Address changes.</b> Because orders are processed within 72 hours, address changes are only possible before dispatch.</p><p>3.4 <b>Total time to receipt = processing time (Section 2) + transit time (Section 3.2).</b> " +
+    example +
+    "</p><script>alert(1)</script>";
+  const revised = (await getPolicy("shipping", payload(legacy))).bodyHtml;
+  expect(revised).toContain("10–20 business days after dispatch");
+  expect(revised).toContain("Total time to receipt");
+  expect(revised).not.toMatch(/8–15|13–24|script|within 72 hours|seventy-two/);
+  expect(revised).toContain("24–72 hours");
+  expect(revised).toContain("Address changes are only possible before dispatch.");
+  expect((await getPolicy("returns", payload(legacy))).bodyHtml).toContain(example);
+  const edited = "<p>3.4 Transit takes 8–15 business days in transit.</p>";
+  expect((await getPolicy("shipping", payload(edited))).bodyHtml).toBe(edited);
+});

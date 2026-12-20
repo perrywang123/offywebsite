@@ -8,19 +8,22 @@ const lines = (blocks: FaqBlock[]): string[] => blocks.map((b) => b.map((s) => s
 const boldTexts = (block: FaqBlock): string[] =>
   block.filter((s) => s.bold).map((s) => s.text.trim());
 
-describe("FAQ 内容(原审核稿与确认后的运费更新)", () => {
+describe("FAQ 内容(按订单金额计费与分区时效)", () => {
   it("三个部分、共 11 条问答", () => {
     expect(faqParts).toHaveLength(3);
     expect(faqParts.reduce((n, p) => n + p.items.length, 0)).toBe(11);
     expect(faqParts.map((p) => p.items.length)).toEqual([6, 2, 3]);
   });
 
-  it("Shipping Q1 使用最终确认的三段原文,原发货问题顺延", () => {
+  it("Shipping Q1 使用四档美国订单金额,原发货问题顺延", () => {
     expect(faqParts[0].items[0].q).toBe("How much does shipping cost?");
     expect(lines(faqParts[0].items[0].a)).toEqual([
-      "We ship worldwide for $15 USD per order.",
-      "For US deliveries only, shipping is $20 USD when you order 3 or more OFFYs.",
-      "Shipping is charged once per order.",
+      "US shipping depends on your order total in USD.",
+      "Up to $120 — $15",
+      "$120.01–$350 — $20",
+      "$350.01–$600 — $60",
+      "$600.01 and above — $100",
+      "Standard shipping to other supported destinations is $15 USD per order. Confirm your final rate at checkout.",
     ]);
     expect(faqParts[0].items[1].q).toBe("How long will it take for my order to be dispatched?");
   });
@@ -75,12 +78,12 @@ describe("FAQ 内容(原审核稿与确认后的运费更新)", () => {
   it("配送区域:Mainland China & Hong Kong + 新增 Oceania,旧的 Hong Kong, Macau & Taiwan 已删", () => {
     const shipping = lines(faqParts[0].items[2].a);
     expect(shipping).toEqual([
-      "Estimated delivery windows below include our 72-hour processing, followed by the respective transit times by region:",
-      "Mainland China & Hong Kong: Transit takes approx. 3–7 business days (Total: approx. 6–10 business days)",
-      "Southeast Asia (Singapore, Malaysia, Thailand and etc.): Transit takes approx. 5–10 business days (Total: approx. 8–13 business days)",
-      "Europe(UK): Transit takes approx. 7–14 business days (Total: approx. 10–17 business days)",
-      "North America (United States, Canada): Transit takes approx. 8–18 business days (Total: approx. 11–21 business days)",
-      "Oceania (Australia, New Zealand): Transit takes approx. 8–18 business days (Total: approx. 11–21 business days)",
+      "These estimates start after dispatch.",
+      "Mainland China & Hong Kong — 3–7 business days",
+      "Southeast Asia (Singapore, Malaysia and Thailand) — 4–10 business days",
+      "Europe (including the UK) — 10–20 business days",
+      "North America (United States and Canada) — 10–20 business days",
+      "Oceania (Australia and New Zealand) — 8–18 business days",
       "Please note: Transit times are estimates provided in good faith and are not guaranteed. Delivery to remote or outlying areas, or during peak shopping seasons (such as Black Friday and Christmas), may require additional time.",
     ]);
     expect(lines(faqParts[0].items[2].a).join("\n")).not.toContain("Hong Kong, Macau & Taiwan");
@@ -90,10 +93,10 @@ describe("FAQ 内容(原审核稿与确认后的运费更新)", () => {
     // 每条问答的加粗片段(文档顺序),与 docx runs 的 bold 一一对应
     const perItem = faqParts.flatMap((p) => p.items).map((item) => item.a.flatMap(boldTexts));
     expect(perItem).toEqual([
-      [],
-      ["In-Stock Items:", "72 hours", "Pre-Order Items:"],
+      ["Up to $120", "$120.01–$350", "$350.01–$600", "$600.01 and above"],
+      ["In-Stock Items:", "Pre-Order Items:"],
       [
-        "72-hour processing",
+        "after dispatch",
         "Mainland China & Hong Kong",
         "Southeast Asia",
         "Europe",
@@ -151,18 +154,18 @@ describe("FAQ 内容(原审核稿与确认后的运费更新)", () => {
     ]);
   });
 
-  it("加粗与正文同段混排(小标题加粗、冒号后的正文不加粗)", () => {
+  it("加粗与正文同段混排(小标题加粗、时长不加粗)", () => {
     expect(faqParts[0].items[1].a[1]).toEqual([
       { text: "Pre-Order Items:", bold: true },
       {
-        text: " Pre-orders will be dispatched according to the estimated release date stated on the product page.",
+        text: " Check the product page for the estimated ship date. If your order also includes in-stock items, we may ship everything together.",
       },
     ]);
     // 区域行:只有区域名加粗
     expect(faqParts[0].items[2].a[1]).toEqual([
       { text: "Mainland China & Hong Kong", bold: true },
       {
-        text: ": Transit takes approx. 3–7 business days (Total: approx. 6–10 business days)",
+        text: " — 3–7 business days",
       },
     ]);
   });

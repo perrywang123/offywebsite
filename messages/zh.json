@@ -32,8 +32,8 @@
       "empty": "购物袋还空着",
       "emptyHint": "去挑选一个与你共鸣的她吧",
       "subtotal": "小计",
-      "shippingWorldwide": "Worldwide shipping: $15 USD per order.",
-      "shippingUsException": "For US orders of 3+ OFFYs, shipping is $20 USD.",
+      "shippingWorldwide": "运费 15 美元起。",
+      "shippingUsException": "美国运费按订单金额分档，最终以结账页为准。",
       "mixedCurrency": "小计未包含以其它币种计价的商品,最终金额以 Shopify 结账页为准。",
       "total": "合计",
       "quantity": "数量",
@@ -64,7 +64,7 @@
     "language": "语言",
     "promoMessages": [
       "✦ 解锁好礼：满 1 件送贴纸 ✦ 满 3 件送大托特包 ✦ 满 6 件送限定款 ✦",
-      "15 美元全球统一运费 · 美国 · 加拿大 · 英国 · 澳大利亚 · 新西兰 · 新加坡 · 马来西亚 · 泰国 · 中国香港（更多地区即将开放）"
+      "全球运费 15 美元起 · 美国 · 加拿大 · 英国 · 澳大利亚 · 新西兰 · 新加坡 · 马来西亚 · 泰国 · 中国香港（更多地区即将开放）"
     ]
   },
   "home": {
@@ -183,7 +183,7 @@
       "materialsLabel": "材质与护理",
       "materialsValue": "聚酯纤维本体、发丝与填充棉，配合精细刺绣。请轻柔手洗并平铺晾干，切勿漂白、熨烫或干洗。",
       "shippingLabel": "配送说明",
-      "shippingValue": "全球统一运费 $15 USD/单（美国满 3 件 OFFY 为 $20 USD）；现货订单 72 小时内处理发货（周一至周六，不含节假日）。",
+      "shippingValue": "运费 15 美元起。美国运费按订单金额分档，包裹发出后预计 10–20 个工作日送达。最终运费以结账页为准。",
       "shippingLink": "配送与常见问题",
       "returnsLabel": "售后保障",
       "returnsValue": "签收后 14 个自然日内如存在核实的生产瑕疵或明显运输损坏，提供免费补发。",
