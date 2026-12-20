@@ -14,6 +14,8 @@ export class ShopifyError extends Error {
 export interface ShopifyCart {
   id: string;
   checkoutUrl: string;
+  buyerIdentity?: { countryCode?: string | null };
+  cost?: { totalAmount?: { currencyCode: string } };
   lines?: {
     nodes: {
       merchandise: { id: string };

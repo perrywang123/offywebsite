@@ -92,7 +92,7 @@ function localizedProductName(product: Product, locale: string): string {
  *   Shopify CDN 原样)。
  * - `sku`:商家在 Shopify 后台维护的 variant SKU(`product.skuCode`),没有则
  *   整个字段省略 —— 不拿路由用的 handle 冒充 SKU。
- * - `availability`:实时上下架 / 预购(`BackOrder` + `availabilityStarts`) / 售罄(`OutOfStock`)。
+ * - `availability`:实时上下架 / 预购(`PreOrder` 或 `BackOrder` + `availabilityStarts`) / 售罄(`OutOfStock`)。
  * - `shippingDetails` & `hasMerchantReturnPolicy`:仅在正价付费商品输出已公开核验的
  *   适用地区运费（美国按订单金额计费，交由 GMC 账户处理）、真实时效（如有）与官方退换政策链接。
  */
@@ -113,9 +113,11 @@ export function productJsonLd({
       : undefined;
   const availability = !product.isAvailable
     ? "https://schema.org/OutOfStock"
-    : restocking
-      ? "https://schema.org/BackOrder"
-      : "https://schema.org/InStock";
+    : restocking?.firstRelease
+      ? "https://schema.org/PreOrder"
+      : restocking
+        ? "https://schema.org/BackOrder"
+        : "https://schema.org/InStock";
 
   const isPaidOrdinaryOffer = product.priceCents > 0 && !product.isQuoteOnly;
   const region = country && !restocking && product.isAvailable ? transitFor(country) : undefined;

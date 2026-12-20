@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { MerchantCountry } from "../../lib/merchant-market";
+import { merchantCurrency, type MerchantCountry } from "../../lib/merchant-market";
 import { connection } from "./catalog";
 import { productNodeSchema } from "./products";
 import { releaseFields } from "./product-release";
@@ -39,7 +39,7 @@ const pageSchema = z.object({
 
 /** Use the PDP's first variant and collection membership. No per-product requests or cached offers. */
 export async function merchantProducts(country: MerchantCountry) {
-  let currency: string | undefined = country === "US" ? "USD" : undefined;
+  let currency = merchantCurrency(country);
   const products = await connection(
     merchantNode,
     "merchant:" + country,

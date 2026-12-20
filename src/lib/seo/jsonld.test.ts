@@ -62,6 +62,22 @@ describe("productJsonLd", () => {
     });
   });
 
+  it("emits PreOrder availability and availabilityStarts for confirmed first releases", () => {
+    const ld = productJsonLd({
+      product: {
+        ...PRODUCT,
+        isAvailable: true,
+        purchaseStatus: { kind: "restocking", firstRelease: true, expectedShipDate: "2027-01-07" },
+      },
+      locale: "en",
+      siteUrl: SITE,
+    });
+    expect(offersOf(ld)).toMatchObject({
+      availability: "https://schema.org/PreOrder",
+      availabilityStarts: "2027-01-07",
+    });
+  });
+
   it("emits BackOrder availability and availabilityStarts for purchasable restocking products", () => {
     const ld = productJsonLd({
       product: {

@@ -82,6 +82,7 @@ describe("fetchProductData", () => {
       { kind: "restocking", expectedShipDate: "2026-12-30" },
     ],
     ["REDSTOCKING", "single_line_text_field", "2027-02-30", { kind: "restocking" }],
+    ["ON-HOLD", "single_line_text_field", "2026-12-30", { kind: "on-hold" }],
     [" On Hold ", "single_line_text_field", "2026-12-30", { kind: "on-hold" }],
     ["in_stock", "single_line_text_field", "2026-12-30", undefined],
     ["restocking", "boolean", "2026-12-30", undefined],

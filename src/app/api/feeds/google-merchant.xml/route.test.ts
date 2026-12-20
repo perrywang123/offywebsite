@@ -142,7 +142,17 @@ it.each(["?country=", "?country=fr", "?country=US&country=GB", "?country=US%20"]
 it.each(["US", "CA", "GB", "AU", "NZ", "SG", "MY", "TH", "HK"])(
   "locks the %s offer to verified Shopify context",
   async (cc) => {
-    const currency = cc === "US" ? "USD" : cc === "NZ" ? "AUD" : "GBP";
+    const currency = {
+      US: "USD",
+      CA: "CAD",
+      GB: "GBP",
+      SG: "SGD",
+      AU: "AUD",
+      NZ: "AUD",
+      HK: "HKD",
+      TH: "THB",
+      MY: "MYR",
+    }[cc]!;
     fetcher.mockResolvedValueOnce(
       data([item(1, {}, { price: { amount: "35", currencyCode: currency } })], cc, currency),
     );
@@ -176,6 +186,7 @@ it("excludes gifts, display-only, drafts, previews, holds, non-offers and unveri
       item(14, {}, { id: "bad" }),
       item(15, {}, { barcode: "4006381333932" }),
       item(16, { description: "", descriptionHtml: "" }),
+      item(18, { productStatus: metafield("on-hold") }),
       item(17, { title: "Keychain", collections: { nodes: [], pageInfo: end } }),
     ]),
   );
@@ -223,3 +234,35 @@ it("omits legacy attachment boilerplate and invalid XML characters without cutti
   expect(body).toContain("<g:description>Wild day</g:description>");
   expect(body).toContain("x".repeat(149) + "🌸</g:title>");
 });
+
+it.each(["GB", "SG"])("fails closed on a complete USD fallback for %s", async (country) => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  fetcher.mockResolvedValueOnce(data([item()], country, "USD"));
+  const res = await get("?country=" + country);
+  expect(res.status).toBe(503);
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  expect(await res.text()).not.toContain("<rss");
+});
+
+it.each(["preorder", "Pre-order"])(
+  "uses a dated preorder for an explicitly orderable first release (%s)",
+  async (status) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const order = {
+      productStatus: metafield(status),
+      expectedShipDate: metafield("2027-01-07", "date"),
+    };
+    fetcher.mockResolvedValueOnce(
+      data([
+        item(1, order),
+        item(2, { ...order, expectedShipDate: null }),
+        item(3, { ...order, comingSoon: metafield("true", "boolean") }),
+        item(4, { ...order, expectedShipDate: metafield("2025-10-07", "date") }),
+      ]),
+    );
+    const body = await (await get()).text();
+    expect(body.match(/<item>/g)).toHaveLength(1);
+    expect(body).toContain("<g:availability>preorder</g:availability>");
+    expect(body).toContain("<g:availability_date>2027-01-07T00:00:00Z</g:availability_date>");
+  },
+);

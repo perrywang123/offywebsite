@@ -28,7 +28,7 @@ export function ProductStatusNotice({
     hint = t(
       compact
         ? "restocking.shortDate"
-        : explainBackorder
+        : explainBackorder && !status.firstRelease
           ? "restocking.backorder"
           : "restocking.expectedDate",
       { date },

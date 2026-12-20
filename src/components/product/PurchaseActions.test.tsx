@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   add: vi.fn(),
   savedQuantity: 0,
   save: vi.fn(),
+  country: "CA",
 }));
 vi.mock("next-intl", () => ({
   useLocale: () => "en",
@@ -32,6 +33,8 @@ beforeEach(() => {
     destinationChanged: false,
     savedQuantity: 0,
   });
+  state.save.mockReset();
+  state.country = "CA";
   state.startCheckout.mockReset();
   state.add.mockReset().mockReturnValue(true);
 });
@@ -109,7 +112,7 @@ it("disables both actions when sold out and omits actions for upcoming", () => {
 });
 
 vi.mock("@/components/market/MarketProvider", () => ({
-  useOptionalMarket: () => ({ state: { country: "CA" }, ready: true, save: state.save }),
+  useOptionalMarket: () => ({ state: { country: state.country }, ready: true, save: state.save }),
 }));
 it("asks before changing the destination and repricing an existing bag on a different country offer", () => {
   state.savedQuantity = 1;
@@ -127,3 +130,21 @@ it("keeps normal checkout on matching market offers", () => {
   fireEvent.click(screen.getByRole("button", { name: "buyNow" }));
   expect(state.startCheckout).toHaveBeenCalledWith([{ code: "current", quantity: 1 }]);
 });
+
+it.each(["GB", "SG"] as const)(
+  "enables add and immediate purchase after confirmation of a %s offer",
+  (country) => {
+    const { rerender } = render(<PurchaseActions {...props} offerCountry={country} />);
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "buyNow" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "offer.switch" }));
+    expect(state.save).toHaveBeenCalledWith(country, false);
+    state.country = country;
+    rerender(<PurchaseActions {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "addToBag" }));
+    expect(state.add).toHaveBeenCalledWith("current", 1);
+    fireEvent.click(screen.getByRole("button", { name: "buyNow" }));
+    expect(state.startCheckout).toHaveBeenCalledWith([{ code: "current", quantity: 1 }]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);

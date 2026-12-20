@@ -112,18 +112,17 @@ Indexable canonical pages and their sitemap alternates SHALL include x-default a
 
 ### Requirement: Approved search heading and safe handle correction
 
-The storefront SHALL use the hidden homepage H1 “is.offy — Designer Plush Bag Charms & Collectible Art Toys” and preserve the visible ALL LOOKS heading, current visible series, indexed gift pages, and verified social profiles. It SHALL avoid premature product redirects.
+The storefront SHALL use the hidden homepage H1 “is.offy — Designer Plush Bag Charms & Collectible Art Toys” and preserve the visible ALL LOOKS heading, current visible series, indexed gift pages, and verified social profiles. Permanent product redirects SHALL require an explicitly approved mapping following a verified Shopify rename and preserve market and attribution parameters.
 
 #### Scenario: Pending handle correction
 
-- **WHEN** the legacy gurardian-angel handle resolves to a product
-- **THEN** keep the URL working and do not activate a redirect
+- **WHEN** the legacy gurardian-angel handle has no approved alias
+- **THEN** resolve it normally without scheduling a redirect, probing a guessed replacement, or interpreting a service outage as a rename
 
 #### Scenario: Confirmed correction
 
-- **WHEN** the old handle no longer resolves and guardian-angel returns the original Shopify product ID
-- **THEN** return a permanent redirect to the corrected path, keeping the request's market selection
-- **AND** never redirect to a missing or different product or interpret a service failure as a missing product
+- **WHEN** the merchant has verified the replacement in Shopify and the explicit old-to-new mapping is released
+- **THEN** return a permanent 308 to the replacement path with the original query string values
 
 ### Requirement: Asset integrity and measured optimization
 

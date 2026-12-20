@@ -7,6 +7,18 @@ export function merchantCountry(value: unknown): MerchantCountry | undefined {
   return MERCHANT_COUNTRIES.find((cc) => cc === country);
 }
 
+/** Reject silent fallback pricing in the primary feed markets. Others use live localization. */
+export function merchantCurrency(country: string): string | undefined {
+  switch (country) {
+    case "US":
+      return "USD";
+    case "GB":
+      return "GBP";
+    case "SG":
+      return "SGD";
+  }
+}
+
 /** A manual destination change must exit this one-off offer, preserving campaign parameters. */
 export function withoutOfferCountry(href: string) {
   const url = new URL(href);

@@ -16,5 +16,8 @@ export type { UpcomingIp } from "./brand";
  * 大小写不敏感,未命中返回 undefined。
  */
 export function getProductHandleAlias(code: string): string | undefined {
-  return productHandleAliases[code.toLowerCase()];
+  const key = code.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(productHandleAliases, key)
+    ? productHandleAliases[key]
+    : undefined;
 }

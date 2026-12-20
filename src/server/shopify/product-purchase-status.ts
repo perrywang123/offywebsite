@@ -18,13 +18,16 @@ export function readPurchaseStatus({
 }: z.infer<z.ZodObject<typeof purchaseStatusShape>>): ProductPurchaseStatus | undefined {
   if (productStatus?.type !== "single_line_text_field") return;
   const status = productStatus.value.trim().toLowerCase().replace(/\s+/g, " ");
-  if (status === "on hold") return { kind: "on-hold" };
-  if (status !== "restocking" && status !== "redstocking") return;
+  if (status === "on hold" || status === "on-hold") return { kind: "on-hold" };
+  const firstRelease = status === "preorder" || status === "pre-order";
+  if (!firstRelease && status !== "restocking" && status !== "redstocking") return;
 
   const date = expectedShipDateSchema.safeParse(
     expectedShipDate?.type === "date" ? expectedShipDate.value : undefined,
   );
-  return date.success
-    ? { kind: "restocking", expectedShipDate: date.data }
-    : { kind: "restocking" };
+  return {
+    kind: "restocking",
+    ...(firstRelease ? { firstRelease: true as const } : {}),
+    ...(date.success ? { expectedShipDate: date.data } : {}),
+  };
 }

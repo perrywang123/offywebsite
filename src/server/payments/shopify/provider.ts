@@ -14,6 +14,7 @@ import { getKolDb } from "../../kol/database";
 import { createIntent, bindCart } from "../../kol/core";
 import { setRuntime } from "../../kol/sync";
 import { cartCreate, type CartLineInput, type ShopifyCart } from "./client";
+import { merchantCurrency } from "@/lib/merchant-market";
 import { observeCheckout } from "@/lib/checkout-diagnostics";
 import { shopifyCheckoutReturnUrl } from "@/lib/checkout-intent";
 import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
@@ -228,6 +229,17 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         ));
     try {
       const cart = await createCart(lines);
+      // Preserve the raw cart for diagnostics, but never redirect to a conflicting core market.
+      const destination = country ?? marketCountry();
+      const expectedCurrency = merchantCurrency(destination);
+      const returnedCountry = cart.buyerIdentity?.countryCode;
+      const returnedCurrency = cart.cost?.totalAmount?.currencyCode;
+      if (
+        expectedCurrency &&
+        ((returnedCountry && returnedCountry !== destination) ||
+          (returnedCurrency && returnedCurrency !== expectedCurrency))
+      )
+        return { ok: false, status: 502, error: "shopify_error" };
       if (selectedGifts.size) {
         if (!cart.lines || cart.lines.pageInfo?.hasNextPage !== false)
           throw new Error("gift_cart_lines_unavailable");

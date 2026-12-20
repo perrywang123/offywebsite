@@ -1,3 +1,4 @@
+import { productHandleAliases } from "@/lib/catalog";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { env } from "@/lib/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,7 +33,6 @@ const mockState = vi.hoisted(() => ({ locale: "en" as "en" | "zh" }));
 const pdpState = vi.hoisted(() => ({
   product: undefined as Product | null | undefined,
   shopifyUnavailable: false,
-  correctedId: undefined as string | undefined,
   siblings: null as Product[] | null,
   requestedSeries: [] as string[],
   countries: [] as string[],
@@ -169,8 +169,6 @@ const SERIES: Series[] = [
 vi.mock("@/server/catalog/live", () => ({
   getLiveProductByCode: async (_code: string, country: string) => {
     pdpState.countries.push(country);
-    if (_code === "guardian-angel" && pdpState.correctedId)
-      return { ...CURRENT, code: _code, shopifyProductId: pdpState.correctedId };
     if (pdpState.shopifyUnavailable) throw new Error("Storefront unavailable");
     return pdpState.product === null ? undefined : (pdpState.product ?? CURRENT);
   },
@@ -207,7 +205,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  pdpState.correctedId = undefined;
   pdpState.product = undefined;
   pdpState.shopifyUnavailable = false;
   pdpState.siblings = null;
@@ -1047,11 +1044,16 @@ it("ignores unrelated collection hints", async () => {
 
 it.each([
   ["gb", "GB"],
+  ["SG", "SG"],
   ["XX", "US"],
   [["CA", "HK"], "US"],
 ] as const)(
   "uses the same market in metadata and the visible offer for %s",
   async (input, expected) => {
+    pdpState.product = {
+      ...CURRENT,
+      currency: expected === "SG" ? "SGD" : expected === "GB" ? "GBP" : "USD",
+    };
     const country = typeof input === "string" ? input : [...input];
     const props = {
       params: Promise.resolve({ locale: "en", code: CURRENT.code }),
@@ -1064,7 +1066,9 @@ it.each([
     expect(pdpState.countries).toEqual([expected, expected]);
     const ld = jsonLdOfType(container, "Product");
     expect(ld.offers).toMatchObject({
-      url: SITE_URL + "/products/" + CURRENT.code + (expected === "GB" ? "?country=GB" : ""),
+      url:
+        SITE_URL + "/products/" + CURRENT.code + (expected === "US" ? "" : "?country=" + expected),
+      priceCurrency: pdpState.product.currency,
     });
   },
 );
@@ -1086,35 +1090,62 @@ it("pairs a single backorder date with the existing badge on merchant landings",
   expect(mobile.getAllByText(/Jan 7/)).toHaveLength(1);
 });
 
-describe("conditional Guardian Angel correction", () => {
+it("uses the existing preorder badge and date without claiming a first release is a replenishment", async () => {
+  pdpState.product = {
+    ...CURRENT,
+    shopifyVariantId: "gid://shopify/ProductVariant/123",
+    purchaseStatus: { kind: "restocking", firstRelease: true, expectedShipDate: "2027-01-07" },
+  };
+  const ui = await ProductDetailPage({
+    params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+    searchParams: Promise.resolve({ country: "US" }),
+  });
+  render(ui);
+  const mobile = within(screen.getByTestId("pdp-buybar"));
+  expect(mobile.getByText("Pre-order")).toBeVisible();
+  expect(mobile.getByText("Expected to ship Jan 7, 2027")).toBeVisible();
+  expect(mobile.getAllByText(/Jan 7/)).toHaveLength(1);
+});
+
+it.each(["GB", "SG"])(
+  "withholds a conflicting USD merchant offer on the %s landing",
+  async (country) => {
+    pdpState.product = { ...CURRENT, currency: "USD" };
+    const props = {
+      params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+      searchParams: Promise.resolve({ country }),
+    };
+    expect((await generateMetadata(props)).robots).toMatchObject({ index: false });
+    const { container } = render(await ProductDetailPage(props));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText("Buy Now")).toBeNull();
+    expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+  },
+);
+
+describe("explicit Shopify handle corrections", () => {
   const old = () =>
-    ProductDetailPage({
-      params: Promise.resolve({ locale: "en", code: "gurardian-angel" }),
-      searchParams: Promise.resolve({ country: "GB", utm_source: "email" }),
-    });
-  it("keeps the live original URL and does not make a second lookup", async () => {
+    ProductDetailPage({ params: Promise.resolve({ locale: "en", code: "gurardian-angel" }) });
+  it("continues to serve the current address without guessing a future rename", async () => {
     await old();
-    expect(pdpState.countries).toEqual(["GB"]);
-  });
-  it("only redirects the retired URL once the same Shopify item has the new handle", async () => {
     pdpState.product = null;
-    pdpState.correctedId = "gid://shopify/Product/10557559734561";
-    await expect(old()).rejects.toThrow(
-      "permanentRedirect(/products/guardian-angel?country=GB&utm_source=email)",
-    );
-    expect(pdpState.countries).toEqual(["GB", "GB"]);
+    await expect(old()).rejects.toThrow("notFound()");
+    expect(pdpState.countries).toEqual(["US", "US"]);
   });
-  it.each([undefined, "gid://shopify/Product/42"])(
-    "does not redirect to a missing or unrelated target %s",
-    async (id) => {
-      pdpState.product = null;
-      pdpState.correctedId = id;
-      await expect(old()).rejects.toThrow("notFound()");
-    },
-  );
-  it("keeps Shopify errors retryable", async () => {
-    pdpState.shopifyUnavailable = true;
-    await expect(old()).resolves.toBeTruthy();
-    expect(pdpState.countries).toEqual(["GB"]);
+  it("preserves the offer country and repeated campaign keys on an approved 308", async () => {
+    productHandleAliases["old-example"] = "new-example";
+    try {
+      await expect(
+        ProductDetailPage({
+          params: Promise.resolve({ locale: "en", code: "OLD-EXAMPLE" }),
+          searchParams: Promise.resolve({ country: "GB", utm_source: ["email", "new & more"] }),
+        }),
+      ).rejects.toThrow(
+        "permanentRedirect(/products/new-example?country=GB&utm_source=email&utm_source=new+%26+more)",
+      );
+      expect(pdpState.countries).toEqual([]);
+    } finally {
+      delete productHandleAliases["old-example"];
+    }
   });
 });

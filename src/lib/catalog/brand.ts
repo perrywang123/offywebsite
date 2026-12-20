@@ -51,15 +51,6 @@ export const productHandleAliases: Record<string, string> = {
   // 目前没有需要重定向的历史 handle。
 };
 
-// Unconfirmed renames must not rewrite links in home content or bypass a working PDP.
-// Only redirect a missing handle after the target is verified live in the requested market.
-export const pendingProductHandleAliases = new Map([
-  [
-    "gurardian-angel",
-    { target: "guardian-angel", productId: "gid://shopify/Product/10557559734561" },
-  ],
-]);
-
 export const upcomingIps: UpcomingIp[] = [
   {
     code: "MISS-KITTY",
