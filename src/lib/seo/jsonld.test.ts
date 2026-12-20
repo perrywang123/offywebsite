@@ -26,7 +26,7 @@ const PRODUCT: Product = {
   currency: "USD",
   dimensions: null,
   images: [
-    "/assets/products/wcoffy-cpl01.jpg",
+    "/assets/hero/hero-brand.jpg",
     "https://cdn.shopify.com/s/files/1/0999/4174/4929/files/02.jpg?v=1",
   ],
   emotionTags: { en: [], zh: [] },
@@ -165,7 +165,7 @@ describe("productJsonLd", () => {
     const ld = productJsonLd({ product: PRODUCT, locale: "en", siteUrl: SITE });
 
     expect(ld.image).toEqual([
-      "https://isoffy.com/assets/products/wcoffy-cpl01.jpg",
+      "https://isoffy.com/assets/hero/hero-brand.jpg",
       "https://cdn.shopify.com/s/files/1/0999/4174/4929/files/02.jpg?v=1",
     ]);
   });
@@ -383,7 +383,7 @@ describe("collectionPageJsonLd", () => {
             position: 1,
             url: `${SITE}/products/black-pearl`,
             name: "DOTTY DARLING",
-            image: `${SITE}/assets/products/wcoffy-cpl01.jpg`,
+            image: `${SITE}/assets/hero/hero-brand.jpg`,
           },
         ],
       },

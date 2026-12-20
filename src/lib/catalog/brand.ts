@@ -11,16 +11,16 @@ export const teaserSeries = {
   },
   heroImage: "/assets/teaser/teaser-hero.jpg",
   /** bag-charm 详情页 hero 双图(更多新品.psd:左 1888×1888 方形玩偶图 + 右 1308×1744 竖图)。 */
-  heroLeft: "/assets/bag-charm/hero-left.png",
-  heroRight: "/assets/bag-charm/hero-right.png",
+  heroLeft: "/assets/bag-charm/hero-left.webp",
+  heroRight: "/assets/bag-charm/hero-right.webp",
   /** 预告详情页 6 张产品卡(更多新品.psd 提取,编码为设计稿占位款号)。 */
   items: [
-    { code: "WCOFFY-XXX01", image: "/assets/bag-charm/prod-1.png" },
-    { code: "WCOFFY-XXX02", image: "/assets/bag-charm/prod-2.png" },
-    { code: "WCOFFY-XXX03", image: "/assets/bag-charm/prod-3.png" },
-    { code: "WCOFFY-XXX04", image: "/assets/bag-charm/prod-4.png" },
-    { code: "WCOFFY-XXX05", image: "/assets/bag-charm/prod-5.png" },
-    { code: "WCOFFY-XXX06", image: "/assets/bag-charm/prod-6.png" },
+    { code: "WCOFFY-XXX01", image: "/assets/bag-charm/prod-1.webp" },
+    { code: "WCOFFY-XXX02", image: "/assets/bag-charm/prod-2.webp" },
+    { code: "WCOFFY-XXX03", image: "/assets/bag-charm/prod-3.webp" },
+    { code: "WCOFFY-XXX04", image: "/assets/bag-charm/prod-4.webp" },
+    { code: "WCOFFY-XXX05", image: "/assets/bag-charm/prod-5.webp" },
+    { code: "WCOFFY-XXX06", image: "/assets/bag-charm/prod-6.webp" },
   ],
 };
 
@@ -69,7 +69,7 @@ export const upcomingIps: UpcomingIp[] = [
       zh: "A spoiled princess with\na tender heart.",
       en: "A spoiled princess with\na tender heart.",
     },
-    image: "/assets/home/upcoming-kitty.png",
+    image: "/assets/home/upcoming-kitty.webp",
   },
   {
     // 旧版这里叫 PSYCHE;后续计划.psd 已定名 Butterfly Sprite。
@@ -79,7 +79,7 @@ export const upcomingIps: UpcomingIp[] = [
       zh: "Soul & Butterfly,\ngentle but mysterious.",
       en: "Soul & Butterfly,\ngentle but mysterious.",
     },
-    image: "/assets/home/upcoming-butterfly.png",
+    image: "/assets/home/upcoming-butterfly.webp",
   },
 ];
 

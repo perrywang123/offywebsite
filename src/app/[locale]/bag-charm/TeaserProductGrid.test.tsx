@@ -11,8 +11,8 @@ vi.mock("next/image", () => ({
 import { TeaserProductGrid, type TeaserProductItem } from "./TeaserProductGrid";
 
 const items: TeaserProductItem[] = [
-  { code: "WCOFFY-XXX01", image: "/assets/bag-charm/prod-1.png" },
-  { code: "WCOFFY-XXX02", image: "/assets/bag-charm/prod-2.png" },
+  { code: "WCOFFY-XXX01", image: "/assets/bag-charm/prod-1.webp" },
+  { code: "WCOFFY-XXX02", image: "/assets/bag-charm/prod-2.webp" },
 ];
 
 const texts = {
@@ -58,7 +58,7 @@ describe("TeaserProductGrid (quick-view popover, no page navigation)", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
     // 浮窗内展示该商品的大图(与卡片缩略图使用同一张图,但是独立渲染的元素)
     const dialogImages = dialog.querySelectorAll("img");
-    expect(Array.from(dialogImages).some((img) => img.getAttribute("src") === "/assets/bag-charm/prod-1.png")).toBe(true);
+    expect(Array.from(dialogImages).some((img) => img.getAttribute("src") === "/assets/bag-charm/prod-1.webp")).toBe(true);
   });
 
   it("toggles closed when clicking 点击查看 again on the same product", () => {
@@ -74,9 +74,9 @@ describe("TeaserProductGrid (quick-view popover, no page navigation)", () => {
     render(<TeaserProductGrid items={items} {...texts} />);
     const [first, second] = screen.getAllByRole("button", { name: /点击查看/ });
     fireEvent.click(first!);
-    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-1.png"]')).toBeTruthy();
+    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-1.webp"]')).toBeTruthy();
     fireEvent.click(second!);
-    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-2.png"]')).toBeTruthy();
+    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-2.webp"]')).toBeTruthy();
   });
 
   it("closes when the Escape key is pressed", () => {
@@ -99,7 +99,7 @@ describe("TeaserProductGrid (quick-view popover, no page navigation)", () => {
     render(<TeaserProductGrid items={items} {...texts} />);
     fireEvent.click(screen.getAllByRole("button", { name: /点击查看/ })[0]!);
     const dialog = screen.getByRole("dialog");
-    const panelImg = dialog.querySelector('img[src="/assets/bag-charm/prod-1.png"]')!;
+    const panelImg = dialog.querySelector('img[src="/assets/bag-charm/prod-1.webp"]')!;
     fireEvent.click(panelImg); // 点击浮窗内部(图片)不应关闭,事件已 stopPropagation
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 

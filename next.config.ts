@@ -26,6 +26,23 @@ const nextConfig: NextConfig = {
     "/**": ["node_modules/geoip-lite/**"],
   },
   poweredByHeader: false,
+  // Keep published PNG links (including Next image requests) valid without shipping duplicate originals.
+  async rewrites() {
+    const artwork = [
+      "home/teaser-doll",
+      "home/collab-ips",
+      "home/upcoming-kitty",
+      "home/upcoming-butterfly",
+      "hero/promo/doll",
+      "bag-charm/hero-left",
+      "bag-charm/hero-right",
+      ...Array.from({ length: 6 }, (_, i) => "bag-charm/prod-" + (i + 1)),
+    ];
+    return artwork.map((name) => ({
+      source: "/assets/" + name + ".png",
+      destination: "/assets/" + name + ".webp",
+    }));
+  },
   images: {
     unoptimized: process.env.OFFY_INTEGRATION_TEST === "true",
     // Shopify product images are served from the Shopify CDN.

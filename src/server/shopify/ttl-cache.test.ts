@@ -46,3 +46,109 @@ describe("createShortTtlCache", () => {
     expect(loader).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("structural refresh ahead", () => {
+  let now = 0;
+  function setup() {
+    now = 0;
+    return createShortTtlCache<string>(180000, {
+      now: () => now,
+      forceEnable: true,
+      refreshAheadMs: 30000,
+    });
+  }
+  it("serves a valid hit immediately and shares the same refresh across expiry", async () => {
+    const cache = setup();
+    await cache.get("a", async () => "original");
+    let finish!: (v: string) => void;
+    const refresh = vi.fn(
+      () =>
+        new Promise<string>((r) => {
+          finish = r;
+        }),
+    );
+    now = 149999;
+    expect(await cache.get("a", refresh)).toBe("original");
+    expect(refresh).not.toHaveBeenCalled();
+    now = 150000;
+    const read = () => cache.get("a", refresh);
+    expect(await Promise.all([read(), read()])).toEqual(["original", "original"]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    now = 180000;
+    const expired = read();
+    finish("fresh");
+    expect(await expired).toBe("fresh");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    now = 300000;
+    expect(await read()).toBe("fresh");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+  it("does not extend a failed refresh or return an expired value to a waiter", async () => {
+    const cache = setup();
+    await cache.get("a", async () => "original");
+    let fail!: (e: Error) => void;
+    const refresh = vi.fn(
+      () =>
+        new Promise<string>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    now = 150010;
+    expect(await cache.get("a", refresh)).toBe("original");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    now = 180000;
+    const expired = cache.get("a", refresh);
+    fail(Error("offline"));
+    await expect(expired).rejects.toThrow("offline");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await expect(cache.get("a", async () => "retry")).resolves.toBe("retry");
+  });
+  it("preserves the hard expiry even if the background loader throws synchronously", async () => {
+    const cache = setup();
+    await cache.get("a", async () => "old");
+    const offline = vi.fn(() => {
+      throw Error("down");
+    });
+    now = 179999;
+    expect(await cache.get("a", offline)).toBe("old");
+    expect(offline).toHaveBeenCalledTimes(1);
+    now = 180000;
+    await expect(cache.get("a", offline)).rejects.toThrow("down");
+    expect(offline).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the original deadline after a rejected background refresh without a waiter", async () => {
+    const cache = setup();
+    await cache.get("a", async () => "original");
+    now = 150010;
+    const request = vi.fn().mockRejectedValue(new Error("offline"));
+    expect(await cache.get("a", request)).toBe("original");
+    expect(request).toHaveBeenCalledTimes(1);
+    now = 180000;
+    await expect(cache.get("a", request)).rejects.toThrow("offline");
+    await expect(cache.get("a", async () => "new")).resolves.toBe("new");
+  });
+  it("does not let a pre-clear result replace or detach a newer load", async () => {
+    const cache = setup();
+    let old!: (s: string) => void, current!: (s: string) => void;
+    const pending = cache.get(
+      "a",
+      () =>
+        new Promise((r) => {
+          old = r;
+        }),
+    );
+    cache.clear();
+    const next = cache.get(
+      "a",
+      () =>
+        new Promise((r) => {
+          current = r;
+        }),
+    );
+    old("stale");
+    await pending;
+    const join = cache.get("a", async () => "unnecessary");
+    current("fresh");
+    expect(await Promise.all([next, join])).toEqual(["fresh", "fresh"]);
+  });
+});

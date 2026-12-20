@@ -6,7 +6,7 @@ const ip = {
   code: "MISS-KITTY",
   name: { zh: "凯蒂小姐", en: "Miss Kitty" },
   tagline: { zh: "傲娇但心软", en: "A spoiled princess with a tender heart." },
-  image: "/assets/home/upcoming-kitty.png",
+  image: "/assets/home/upcoming-kitty.webp",
 };
 
 const renderCard = (locale: string, overrides: Partial<typeof ip> = {}) =>
@@ -32,7 +32,7 @@ describe("UpcomingCard (后续计划.psd: 插画卡 + IN DEVELOPMENT 胶囊 + �
     const { container } = renderCard("en");
     const imgs = container.querySelectorAll("img");
     expect(imgs).toHaveLength(1);
-    expect(imgs[0].getAttribute("src")).toContain("upcoming-kitty.png");
+    expect(imgs[0].getAttribute("src")).toContain("upcoming-kitty.webp");
   });
 
   it("不再出现旧版的 COMING SOON — TBD(新 PSD 没有这一层)", () => {

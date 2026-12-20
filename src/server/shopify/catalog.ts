@@ -21,7 +21,10 @@ import {
 } from "./storefront";
 import { createShortTtlCache } from "./ttl-cache";
 
-const collectionsCache = createShortTtlCache<ShopifyCollectionSummary[]>(60_000);
+// Collection identity, copy and cover only. Product connections always go to Shopify.
+const collectionsCache = createShortTtlCache<ShopifyCollectionSummary[]>(180_000, {
+  refreshAheadMs: 30_000,
+});
 export interface ShopifyListItem {
   handle: string;
   title: string;

@@ -37,3 +37,7 @@ docs/design
 *.log
 
 .offy-geoip.local/
+
+# Old local exports may still exist on developer machines.
+public/assets/products
+public/assets/ins

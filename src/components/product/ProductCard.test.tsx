@@ -36,7 +36,7 @@ function make(overrides: Partial<Product> = {}): Product {
     priceCents: 4500,
     currency: "USD",
     dimensions: null,
-    images: ["/assets/products/p10.png"],
+    images: ["https://cdn.shopify.com/p10.png"],
     emotionTags: { zh: [], en: [] },
     featured: false,
     isAvailable: true,
@@ -67,7 +67,7 @@ describe("ProductCard", () => {
   it("renders a second image for hover cross-fade when provided", () => {
     render(
       <ProductCard
-        product={make({ images: ["/assets/products/p10.png", "/assets/products/p11.png"] })}
+        product={make({ images: ["https://cdn.shopify.com/p10.png", "https://cdn.shopify.com/p11.png"] })}
         locale="en"
       />,
     );

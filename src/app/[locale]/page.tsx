@@ -222,7 +222,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <Reveal className="relative overflow-hidden">
             <div className="relative aspect-[4/3] md:aspect-[3/2]">
               <Image
-                src="/assets/home/teaser-doll.png"
+                src="/assets/home/teaser-doll.webp"
                 alt={locale === "zh" ? teaserSeries.name.zh : teaserSeries.name.en}
                 fill
                 sizes="100vw"
@@ -279,7 +279,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         {/* 14 OF 造型头像图(PSD 矢量智能对象,透明底;经 next/image 自动压缩输出 WebP/AVIF) */}
         <Reveal className="relative">
           <Image
-            src="/assets/home/collab-ips.png"
+            src="/assets/home/collab-ips.webp"
             alt={t("collabTitle")}
             width={2858}
             height={1060}
