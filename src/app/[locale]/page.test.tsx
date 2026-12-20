@@ -348,7 +348,7 @@ describe("首页 · 语义 H1", () => {
     expect(h1s).toHaveLength(1);
     const h1 = h1s[0] as HTMLHeadingElement;
     expect(h1).toHaveClass("sr-only");
-    expect(h1.textContent).toBe(en.common.tagline);
+    expect(h1.textContent).toBe("is.offy — Designer Plush Bag Charms & Collectible Art Toys");
   });
 });
 

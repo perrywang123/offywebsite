@@ -1,3 +1,6 @@
+import { collectionPageJsonLd } from "@/lib/seo/jsonld";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { env } from "@/lib/env";
 import { overviewCover } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { catalogResult } from "@/server/catalog/result";
@@ -77,10 +80,27 @@ export default async function CollectionsPage({ params }: { params: Promise<{ lo
         <CommerceUnavailable />
       </div>
     );
-  const series = result.data;
+  const series = result.data.map((s) => ({
+    name: locale === "zh" ? s.name.zh : s.name.en,
+    path: `/collections/${s.slug}`,
+    count: s.count,
+    image: s.image,
+  }));
 
   return (
     <div className="container-site section-y lg:py-12">
+      {series.length > 0 && (
+        <JsonLd
+          data={collectionPageJsonLd({
+            name: t("seriesTitle"),
+            description: t("seriesSubtitle"),
+            path: "/collections",
+            siteUrl: env.SITE_URL,
+            locale,
+            series,
+          })}
+        />
+      )}
       <header className="mb-10">
         <p className="kicker mb-3">{t("seriesKicker")}</p>
         {/* 用系列页专属 key,不与 /products 共用 —— 两个页面的标题/副标题文案不同。 */}
@@ -99,36 +119,42 @@ export default async function CollectionsPage({ params }: { params: Promise<{ lo
       )}
       <div className="flex flex-col gap-6">
         {series.map((s, i) => {
-          const name = locale === "zh" ? s.name.zh : s.name.en;
+          const { name, path: href } = s;
           const count = t("looksCount", { count: s.count });
-          const href = `/collections/${s.slug}`;
-
-          return (
-            <Reveal key={s.slug} delay={Math.min(i, 5) * 60}>
-              <Link
-                href={href}
-                className="group rounded-card bg-paper relative block aspect-[3250/2041] overflow-hidden"
-              >
-                <Image
-                  src={s.image}
-                  alt={name}
-                  fill
-                  sizes="(max-width:768px) 100vw, 1200px"
-                  className="ease-editorial object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="from-ink/50 absolute inset-0 bg-gradient-to-t via-transparent to-transparent" />
-                <div className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-3 md:inset-x-10 md:bottom-9">
-                  <div className="min-w-0">
-                    <p className="text-cream/80 text-[11px] font-semibold tracking-[var(--tracking-18)] uppercase md:text-xs">
-                      {String(i + 1).padStart(2, "0")}
-                    </p>
-                    <p className="font-display text-cream mt-1 text-2xl font-semibold [overflow-wrap:anywhere] md:text-4xl">
-                      {name}
-                    </p>
-                  </div>
-                  <p className="text-cream/70 shrink-0 text-xs md:text-sm">{count}</p>
+          const card = (
+            <Link
+              key={href}
+              href={href}
+              className="group rounded-card bg-paper relative block aspect-[3250/2041] overflow-hidden"
+            >
+              <Image
+                src={s.image}
+                priority={i === 0}
+                fetchPriority={i === 0 ? "high" : undefined}
+                alt={name}
+                fill
+                sizes="(max-width:768px) 100vw, 1200px"
+                className="ease-editorial object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="from-ink/50 absolute inset-0 bg-gradient-to-t via-transparent to-transparent" />
+              <div className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-3 md:inset-x-10 md:bottom-9">
+                <div className="min-w-0">
+                  <p className="text-cream/80 text-[11px] font-semibold tracking-[var(--tracking-18)] uppercase md:text-xs">
+                    {String(i + 1).padStart(2, "0")}
+                  </p>
+                  <p className="font-display text-cream mt-1 text-2xl font-semibold [overflow-wrap:anywhere] md:text-4xl">
+                    {name}
+                  </p>
                 </div>
-              </Link>
+                <p className="text-cream/70 shrink-0 text-xs md:text-sm">{count}</p>
+              </div>
+            </Link>
+          );
+          return i === 0 ? (
+            card
+          ) : (
+            <Reveal key={href} delay={Math.min(i, 5) * 60}>
+              {card}
             </Reveal>
           );
         })}

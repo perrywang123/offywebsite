@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 import { publicPath, routing } from "@/i18n/routing";
-import { isDraftProductHandle } from "@/lib/seo/metadata";
+import { pageAlternates, isDraftProductHandle } from "@/lib/seo/metadata";
 import { getLiveSeriesList } from "@/server/catalog/live";
 import { POLICY_HANDLES } from "@/server/catalog/policies";
 import { targetMarkets } from "@/server/catalog/regional";
@@ -11,7 +11,7 @@ export interface SitemapEntry {
   lastModified?: string;
   image?: string;
   imageTitle?: string;
-  alternates?: { languages: Record<string, string> };
+  alternates: { languages: Record<string, string> };
 }
 
 /**
@@ -61,7 +61,12 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
   const products = [...productsByHandle.values()];
 
   const buildAlternates = (path: string) => ({
-    languages: Object.fromEntries(routing.locales.map((l) => [l, `${base}${publicPath(l, path)}`])),
+    languages: Object.fromEntries(
+      Object.entries(pageAlternates(routing.defaultLocale, path).languages).map(([lang, href]) => [
+        lang,
+        base + href,
+      ]),
+    ),
   });
 
   return routing.locales.flatMap((locale) => [

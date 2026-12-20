@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { publicPath } from "@/i18n/routing";
+import { pageAlternates } from "@/lib/seo/metadata";
 import { POLICY_HANDLES, type PolicyHandle } from "@/server/catalog/policies";
 
 /**
@@ -32,8 +32,7 @@ export async function generateMetadata({
     // 与页脚那条二级入口共用 `policies.legalLabel`:两处必须同名,分开维护必然会漂
     title: t("legalLabel"),
     description: t("indexDescription"),
-    // hreflang 由根布局的 alternates.languages 提供,这里只声明自己的 canonical
-    alternates: { canonical: publicPath(locale, "/policies") },
+    alternates: pageAlternates(locale, "/policies"),
   };
 }
 

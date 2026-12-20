@@ -1,3 +1,4 @@
+import { pendingProductHandleAliases } from "@/lib/catalog/brand";
 import { deliveryForDestination } from "@/lib/shipping-guidance";
 import { publishedOrder } from "@/server/series-navigation/product-order";
 import { arrangeSeries } from "@/lib/catalog/series-product-order";
@@ -5,6 +6,7 @@ import { priorityFacts } from "@/lib/catalog/product-priority";
 import { seriesForProduct } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import {
+  pageAlternates,
   isDraftProductHandle,
   pageMetadata,
   productImageAlt,
@@ -79,7 +81,7 @@ export async function generateMetadata({
     return {
       title: "A moment with OFFY",
       robots: { index: false, follow: true },
-      alternates: { canonical: publicPath(locale, `/products/${code}`) },
+      alternates: pageAlternates(locale, `/products/${code}`),
       openGraph: { title: "A moment with OFFY", images: [] },
     };
   const product = result.data;
@@ -109,7 +111,7 @@ export default async function ProductDetailPage({
   const { locale, code } = await params;
   // Shopify 改过 handle 的商品:旧 URL 发 308 到当前地址,而不是 404
   // (外链/收藏/搜索结果不该因为商家改了个 handle 就全断)。映射表见
-  // lib/catalog/products.ts 的 productHandleAliases。
+  // lib/catalog/brand.ts 的 productHandleAliases。
   // 用 publicPath 而不是拼 `/${locale}`:英文站无前缀,直跳 `/products/x`,
   // 少一跳 next-intl 的前缀收敛。
   const alias = getProductHandleAlias(code);
@@ -125,7 +127,26 @@ export default async function ProductDetailPage({
       </div>
     );
   const product = result.data;
-  if (!product) notFound();
+  if (!product) {
+    const pending = pendingProductHandleAliases.get(code.toLowerCase());
+    if (!pending) notFound();
+    const target = await catalogResult(getLiveProductByCode(pending.target, country));
+    if (target.status === "unavailable")
+      return (
+        <div className="container-site section-y">
+          <CommerceUnavailable scene="product" heading="h1" />
+        </div>
+      );
+    if (target.data?.shopifyProductId !== pending.productId) notFound();
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries((await searchParams) ?? {})) {
+      if (value !== undefined) for (const part of [value].flat()) query.append(key, part);
+    }
+    permanentRedirect(
+      publicPath(locale, `/products/${pending.target}`) +
+        (query.size ? "?" + query.toString() : ""),
+    );
+  }
   if (product.code === TOTE_GIFT_CODE && !product.isUpcoming) {
     if (!product.toteGift)
       return (

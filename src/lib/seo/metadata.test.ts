@@ -18,7 +18,10 @@ describe("approved search metadata", () => {
       expect(copy).toEqual({ title: expected.title, description: expected.description });
       const result = pageMetadata("en", path, copy);
       expect(result.title).toEqual({ absolute: expected.title });
-      expect(result.alternates).toEqual({ canonical: path, languages: { en: path } });
+      expect(result.alternates).toEqual({
+        canonical: path,
+        languages: { en: path, "x-default": path },
+      });
       expect(result.openGraph).toMatchObject({
         title: expected.title,
         description: expected.description,

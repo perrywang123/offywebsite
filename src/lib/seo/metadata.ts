@@ -171,15 +171,23 @@ export function productImageAlt(
   return index === 0 ? `${name} – is.offy` : `${name} – view ${index + 1}`;
 }
 
+/** Absolute origins are added by Next using metadataBase. Market queries never enter the canonical. */
+export function pageAlternates(locale: string, path: string) {
+  return {
+    canonical: publicPath(locale, path),
+    languages: {
+      ...Object.fromEntries(routing.locales.map((l) => [l, publicPath(l, path)])),
+      "x-default": publicPath(routing.defaultLocale, path),
+    },
+  };
+}
+
 export function pageMetadata(locale: string, path: string, copy: SearchCopy): Metadata {
   const url = publicPath(locale, path);
   return {
     title: { absolute: copy.title },
     description: copy.description,
-    alternates: {
-      canonical: url,
-      languages: Object.fromEntries(routing.locales.map((l) => [l, publicPath(l, path)])),
-    },
+    alternates: pageAlternates(locale, path),
     openGraph: {
       title: copy.title,
       description: copy.description,

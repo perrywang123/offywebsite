@@ -47,6 +47,12 @@ vi.mock("@/server/catalog/live", () => ({
             tagline: { en: "", zh: "" },
             heroImage: "https://cdn.shopify.com/season.jpg",
           },
+          {
+            slug: "princess-lady",
+            name: { en: "Princess", zh: "公主" },
+            tagline: { en: "", zh: "" },
+            heroImage: "/assets/hero/hero-princess.jpg",
+          },
         ]
       : [],
   getLiveProductsBySeries: async () => [],
@@ -61,9 +67,24 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: ({ alt, src, className }: { alt: string; src: string; className?: string }) => (
+  default: ({
+    alt,
+    src,
+    className,
+    priority,
+  }: {
+    alt: string;
+    src: string;
+    className?: string;
+    priority?: boolean;
+  }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} src={typeof src === "string" ? src : ""} className={className} />
+    <img
+      data-priority={String(!!priority)}
+      alt={alt}
+      src={typeof src === "string" ? src : ""}
+      className={className}
+    />
   ),
 }));
 
@@ -89,7 +110,9 @@ describe("/collections metadata · self-canonical", () => {
 it("uses the standard wide overview card for the Shopify Christmas cover", async () => {
   mockState.seasonal = true;
   try {
-    render(await CollectionsPage({ params: Promise.resolve({ locale: "en" }) }));
+    const { container } = render(
+      await CollectionsPage({ params: Promise.resolve({ locale: "en" }) }),
+    );
     const link = screen.getByRole("link", { name: /LIMITED CHRISTMAS EDITION/i });
     expect(link).toHaveAttribute("href", "/collections/limited-christmas-edition");
     const cover = within(link).getByRole("img", { name: "LIMITED CHRISTMAS EDITION" });
@@ -97,6 +120,30 @@ it("uses the standard wide overview card for the Shopify Christmas cover", async
     expect(cover).toHaveClass("object-cover");
     expect(link).toHaveClass("aspect-[3250/2041]");
     expect(within(link).getByText("01")).toBeVisible();
+    expect(cover).toHaveAttribute("data-priority", "true");
+    expect(cover.closest(".reveal")).toBeNull();
+    const next = screen.getByRole("img", { name: "Princess" });
+    expect(next.closest(".reveal")).toBeTruthy();
+    expect(next).toHaveAttribute("data-priority", "false");
+    const ld = JSON.parse(
+      container.querySelector('script[type="application/ld+json"]')!.textContent!,
+    );
+    expect(ld["@type"]).toBe("CollectionPage");
+    expect(ld.mainEntity.numberOfItems).toBe(2);
+    expect(ld.mainEntity.itemListElement).toMatchObject([
+      {
+        position: 1,
+        name: "LIMITED CHRISTMAS EDITION",
+        url: expect.stringMatching(/\/collections\/limited-christmas-edition$/),
+        image: "https://cdn.shopify.com/season.jpg",
+      },
+      {
+        position: 2,
+        name: "Princess",
+        url: expect.stringMatching(/\/collections\/princess-lady$/),
+      },
+    ]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/all looks/i);
   } finally {
     mockState.seasonal = false;
   }
@@ -122,4 +169,15 @@ it("uses the standard title overlay and live Shopify cover on the Christmas seri
   } finally {
     mockState.seasonal = false;
   }
+});
+
+it("publishes no placeholder structured list when all series are hidden", async () => {
+  const { container } = render(
+    await CollectionsPage({ params: Promise.resolve({ locale: "en" }) }),
+  );
+  expect(container.querySelector('script[type="application/ld+json"]')).toBeNull();
+  expect(screen.getByRole("link", { name: /Browse All Products/ })).toHaveAttribute(
+    "href",
+    "/products",
+  );
 });

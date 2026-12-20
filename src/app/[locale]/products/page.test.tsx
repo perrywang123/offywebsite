@@ -98,7 +98,7 @@ describe("/products metadata · self-canonical", () => {
       url: "/products",
       title: "Plush Bag Charms – Shop All OFFY Styles | is.offy",
     });
-    expect(result.alternates?.languages).toEqual({ en: "/products" });
+    expect(result.alternates?.languages).toEqual({ en: "/products", "x-default": "/products" });
   });
   it("describes live bag charm styles without publishing a stale fixed count", async () => {
     mockState.count = 37;

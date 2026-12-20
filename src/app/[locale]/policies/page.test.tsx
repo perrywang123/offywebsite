@@ -21,7 +21,10 @@ vi.mock("next-intl/server", async () => {
     import("../../../../messages/zh.json"),
   ]);
   type Messages = typeof en;
-  const dictionaries: Record<"en" | "zh", Messages> = { en: enModule.default, zh: zhModule.default };
+  const dictionaries: Record<"en" | "zh", Messages> = {
+    en: enModule.default,
+    zh: zhModule.default,
+  };
   return {
     getTranslations: async (namespace: string) =>
       createTranslator({
@@ -57,14 +60,21 @@ describe("/policies 二级页", () => {
     await renderIndex("en");
     expect(screen.getByRole("heading", { level: 1, name: "Legal & Policies" })).toBeInTheDocument();
 
-    const links = screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/policies/"));
+    const links = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("href")?.startsWith("/policies/"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/policies/returns",
       "/policies/privacy",
       "/policies/terms",
       "/policies/shipping",
     ]);
-    for (const title of ["Returns & Refunds", "Privacy Policy", "Terms of Service", "Shipping Policy"]) {
+    for (const title of [
+      "Returns & Refunds",
+      "Privacy Policy",
+      "Terms of Service",
+      "Shipping Policy",
+    ]) {
       expect(screen.getByRole("link", { name: new RegExp(`^${title}`) })).toBeInTheDocument();
     }
   });
@@ -116,5 +126,6 @@ describe("/policies 二级页", () => {
     expect(meta.title).toBe(en.policies.legalLabel);
     expect(meta.description).toBe(en.policies.indexDescription);
     expect(meta.alternates?.canonical).toBe("/policies");
+    expect(meta.alternates?.languages).toEqual({ en: "/policies", "x-default": "/policies" });
   });
 });

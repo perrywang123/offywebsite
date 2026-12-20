@@ -26,6 +26,19 @@ describe("sitemapEntries", () => {
     vi.mocked(getLiveSeriesList).mockReset().mockResolvedValue([]);
   });
 
+  it("uses canonical language links for static pages, regional products and both indexed gifts", async () => {
+    vi.mocked(listShopifyProducts).mockResolvedValue([
+      item("swan-princess"),
+      item("offy-illustrated-tote-bag"),
+    ]);
+    const entries = await sitemapEntries();
+    expect(entries.map((e) => new URL(e.url).pathname)).toEqual(
+      expect.arrayContaining(["/products/swan-princess", "/products/offy-illustrated-tote-bag"]),
+    );
+    for (const e of entries)
+      expect(e.alternates?.languages).toEqual({ en: e.url, "x-default": e.url });
+  });
+
   it("lists both the stable About entry and the independently addressable story", async () => {
     const urls = (await sitemapEntries()).map((entry) => new URL(entry.url).pathname);
     expect(urls).toContain("/about");

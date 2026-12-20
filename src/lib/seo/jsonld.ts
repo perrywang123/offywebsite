@@ -53,14 +53,18 @@ export interface ProductJsonLdOptions {
   estimatedDelivery?: string;
 }
 
-export interface CollectionPageJsonLdOptions {
+type CollectionItem = { name: string; path: string; image?: string };
+
+export type CollectionPageJsonLdOptions = {
   name: string;
   description: string;
   path: string;
-  products: readonly Pick<Product, "code" | "name" | "images">[];
   locale: string;
   siteUrl: string;
-}
+} & (
+  | { products: readonly Pick<Product, "code" | "name" | "images">[] }
+  | { series: readonly CollectionItem[] }
+);
 
 /** 去掉末尾斜杠,避免 `https://isoffy.com//products` 这类双斜杠。 */
 function siteOrigin(siteUrl: string): string {
@@ -187,14 +191,18 @@ export function productJsonLd({
 }
 
 /** 列表页 / 系列页的 CollectionPage + ItemList 结构化数据。 */
-export function collectionPageJsonLd({
-  name,
-  description,
-  path,
-  products,
-  locale,
-  siteUrl,
-}: CollectionPageJsonLdOptions): JsonLdObject {
+export function collectionPageJsonLd(options: CollectionPageJsonLdOptions): JsonLdObject {
+  const { name, description, path, locale, siteUrl } = options;
+  const items: readonly CollectionItem[] =
+    "series" in options
+      ? options.series
+      : options.products.map((product) => ({
+          name:
+            (locale === "zh" ? product.name?.zh || product.name?.en : product.name?.en) ||
+            product.code,
+          path: `/products/${product.code}`,
+          image: product.images?.find((img) => img.trim() !== ""),
+        }));
   const url = absoluteUrl(siteUrl, publicPath(locale, path));
   return {
     "@context": "https://schema.org",
@@ -206,20 +214,14 @@ export function collectionPageJsonLd({
     isPartOf: { "@id": absoluteUrl(siteUrl, "/#website") },
     mainEntity: {
       "@type": "ItemList",
-      numberOfItems: products.length,
-      itemListElement: products.map((product, index) => {
-        const productName =
-          (locale === "zh" ? product.name?.zh || product.name?.en : product.name?.en) ||
-          product.code;
-        const firstImage = product.images?.find((img) => img.trim() !== "");
-        return {
-          "@type": "ListItem",
-          position: index + 1,
-          url: absoluteUrl(siteUrl, publicPath(locale, `/products/${product.code}`)),
-          name: productName,
-          ...(firstImage ? { image: absoluteUrl(siteUrl, firstImage) } : {}),
-        };
-      }),
+      numberOfItems: items.length,
+      itemListElement: items.map((item, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(siteUrl, publicPath(locale, item.path)),
+        name: item.name,
+        ...(item.image ? { image: absoluteUrl(siteUrl, item.image) } : {}),
+      })),
     },
   };
 }

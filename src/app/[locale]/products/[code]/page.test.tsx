@@ -32,6 +32,7 @@ const mockState = vi.hoisted(() => ({ locale: "en" as "en" | "zh" }));
 const pdpState = vi.hoisted(() => ({
   product: undefined as Product | null | undefined,
   shopifyUnavailable: false,
+  correctedId: undefined as string | undefined,
   siblings: null as Product[] | null,
   requestedSeries: [] as string[],
   countries: [] as string[],
@@ -168,6 +169,8 @@ const SERIES: Series[] = [
 vi.mock("@/server/catalog/live", () => ({
   getLiveProductByCode: async (_code: string, country: string) => {
     pdpState.countries.push(country);
+    if (_code === "guardian-angel" && pdpState.correctedId)
+      return { ...CURRENT, code: _code, shopifyProductId: pdpState.correctedId };
     if (pdpState.shopifyUnavailable) throw new Error("Storefront unavailable");
     return pdpState.product === null ? undefined : (pdpState.product ?? CURRENT);
   },
@@ -204,6 +207,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  pdpState.correctedId = undefined;
   pdpState.product = undefined;
   pdpState.shopifyUnavailable = false;
   pdpState.siblings = null;
@@ -1080,4 +1084,37 @@ it("pairs a single backorder date with the existing badge on merchant landings",
   expect(mobile.getByText("Pre-order")).toBeVisible();
   expect(mobile.getByText("Backorders expected to ship Jan 7, 2027")).toBeVisible();
   expect(mobile.getAllByText(/Jan 7/)).toHaveLength(1);
+});
+
+describe("conditional Guardian Angel correction", () => {
+  const old = () =>
+    ProductDetailPage({
+      params: Promise.resolve({ locale: "en", code: "gurardian-angel" }),
+      searchParams: Promise.resolve({ country: "GB", utm_source: "email" }),
+    });
+  it("keeps the live original URL and does not make a second lookup", async () => {
+    await old();
+    expect(pdpState.countries).toEqual(["GB"]);
+  });
+  it("only redirects the retired URL once the same Shopify item has the new handle", async () => {
+    pdpState.product = null;
+    pdpState.correctedId = "gid://shopify/Product/10557559734561";
+    await expect(old()).rejects.toThrow(
+      "permanentRedirect(/products/guardian-angel?country=GB&utm_source=email)",
+    );
+    expect(pdpState.countries).toEqual(["GB", "GB"]);
+  });
+  it.each([undefined, "gid://shopify/Product/42"])(
+    "does not redirect to a missing or unrelated target %s",
+    async (id) => {
+      pdpState.product = null;
+      pdpState.correctedId = id;
+      await expect(old()).rejects.toThrow("notFound()");
+    },
+  );
+  it("keeps Shopify errors retryable", async () => {
+    pdpState.shopifyUnavailable = true;
+    await expect(old()).resolves.toBeTruthy();
+    expect(pdpState.countries).toEqual(["GB"]);
+  });
 });
