@@ -7,7 +7,7 @@ import { AdminConsole, type View } from "./AdminConsole";
 export function AdminWorkspace({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const match =
-    /^\/admin(?:\/(collabs|partners|codes|orders|settlements|checkouts|meta|home-config|product-priority|series))?\/?$/.exec(
+    /^\/admin(?:\/(collabs|partners|codes|orders|settlements|checkouts|meta|home-config|product-priority|series|product-detail))?\/?$/.exec(
       pathname,
     );
   if (!match) return children;

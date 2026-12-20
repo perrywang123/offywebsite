@@ -3264,3 +3264,90 @@ pre {
     max-width: 280px;
   }
 }
+
+.pdp-editor-dim {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pdp-editor-radios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pdp-editor-radios-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pdp-editor-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.pdp-editor-radio:has(input:checked) {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+}
+.pdp-editor-radio input {
+  width: auto;
+  margin-top: 3px;
+}
+.pdp-editor-radio span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pdp-editor-radio strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pdp-editor-radio small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pdp-editor-link-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+}
+.pdp-editor-preview {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.pdp-editor-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pdp-editor-preview-list {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.pdp-editor-preview-list dt {
+  font-weight: 600;
+}
+.pdp-editor-preview-list dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .pdp-editor-radios,
+  .pdp-editor-radios-3,
+  .pdp-editor-link-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

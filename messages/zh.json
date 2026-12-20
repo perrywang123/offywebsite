@@ -176,6 +176,19 @@
       "prefix": "预计送达",
       "shortPrefix": "预计送达"
     },
+    "specs": {
+      "heading": "尺寸、材质与配送说明",
+      "dimensionsLabel": "尺寸规格",
+      "dimensionsValue": "裸娃高 18 cm（7.1 英寸）、身宽 7.5 cm、头围 24 cm、手脚 3.5 cm（允许 ±0.5 cm 误差）；手工成品正常公差约 ±1–2 cm。",
+      "materialsLabel": "材质与护理",
+      "materialsValue": "聚酯纤维本体、发丝与填充棉，配合精细刺绣。请轻柔手洗并平铺晾干，切勿漂白、熨烫或干洗。",
+      "shippingLabel": "配送说明",
+      "shippingValue": "全球统一运费 $15 USD/单（美国满 3 件 OFFY 为 $20 USD）；现货订单 72 小时内处理发货（周一至周六，不含节假日）。",
+      "shippingLink": "配送与常见问题",
+      "returnsLabel": "售后保障",
+      "returnsValue": "签收后 14 个自然日内如存在核实的生产瑕疵或明显运输损坏，提供免费补发。",
+      "returnsLink": "退换货政策"
+    },
     "buyerPhotos": {
       "title": "OFFY 买家秀",
       "view": "查看相册",

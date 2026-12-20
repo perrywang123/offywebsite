@@ -176,6 +176,19 @@
       "prefix": "Estimated delivery",
       "shortPrefix": "Est. delivery"
     },
+    "specs": {
+      "heading": "Details, sizing & shipping",
+      "dimensionsLabel": "Dimensions",
+      "dimensionsValue": "Undressed doll: height 18 cm (7.1 in), body width 7.5 cm, head circumference 24 cm, arms and legs 3.5 cm (allow ±0.5 cm variation). Handcrafted finished dolls carry a normal ±1–2 cm tolerance.",
+      "materialsLabel": "Materials & care",
+      "materialsValue": "Polyester body, hair, and fiber filling with precision embroidery. Hand wash and dry flat. Do not bleach, iron, or dry clean.",
+      "shippingLabel": "Shipping",
+      "shippingValue": "Worldwide shipping $15 USD per order ($20 USD for US orders of 3+ OFFYs). In-stock orders process within 72 hours (Mon–Sat, excluding public holidays).",
+      "shippingLink": "Shipping & FAQs",
+      "returnsLabel": "Quality assurance",
+      "returnsValue": "Free replacement for verified manufacturing defects or substantial transit damage within 14 calendar days of delivery.",
+      "returnsLink": "Returns policy"
+    },
     "buyerPhotos": {
       "title": "OFFY in the wild",
       "view": "View gallery",

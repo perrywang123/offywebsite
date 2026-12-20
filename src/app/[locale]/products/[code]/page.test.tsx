@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { env } from "@/lib/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product, Series } from "@/lib/catalog/types";
+import {
+  defaultProductDetailContent,
+  type ProductDetailContent,
+} from "@/lib/product-detail-content";
 import en from "../../../../../messages/en.json";
 import zh from "../../../../../messages/zh.json";
 /**
@@ -30,6 +34,7 @@ const pdpState = vi.hoisted(() => ({
   shopifyUnavailable: false,
   siblings: null as Product[] | null,
   requestedSeries: [] as string[],
+  detailContent: undefined as ProductDetailContent | undefined,
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
@@ -184,17 +189,22 @@ vi.mock("@/components/product/ProductDetailPhotos", () => ({
   ProductDetailPhotos: () => <section aria-label="Product specifications" />,
 }));
 vi.mock("@/components/product/ProductGiftOffers", () => ({ ProductGiftOffers: () => null }));
+vi.mock("@/server/product-detail-content/store", () => ({
+  getPublishedProductDetailContent: () => pdpState.detailContent ?? defaultProductDetailContent(),
+}));
 
 import ProductDetailPage, { generateMetadata } from "./page";
 
 beforeEach(() => {
   pdpState.requestedSeries = [];
+  pdpState.detailContent = undefined;
 });
 
 afterEach(() => {
   pdpState.product = undefined;
   pdpState.shopifyUnavailable = false;
   pdpState.siblings = null;
+  pdpState.detailContent = undefined;
   router.refresh.mockReset();
 });
 
@@ -905,6 +915,61 @@ describe("PDP · in-stock estimated delivery notice (Plan A1)", () => {
       params: Promise.resolve({ locale: "en", code: "untitled-nov-22-at-12-31-am" }),
     });
     expect(meta.robots).toEqual({ index: false, follow: true });
+  });
+
+  it("renders crawlable native HTML details, sizing, and shipping links on ordinary doll PDPs", async () => {
+    pdpState.product = IN_STOCK;
+    const { container } = await renderPdp("en", IN_STOCK.code);
+    const details = container.querySelector("details[data-product-specs]");
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute("open")).toBe(false);
+    expect(details?.textContent).toContain("18 cm");
+    expect(details?.textContent).toContain("$15 USD");
+    expect(details?.querySelector('a[href="/faq"]')).not.toBeNull();
+    expect(details?.querySelector('a[href="/policies/returns"]')).not.toBeNull();
+  });
+
+  it("supports hiding or default-expanding the specs block and rendering custom admin entries", async () => {
+    pdpState.product = IN_STOCK;
+
+    const hidden = defaultProductDetailContent();
+    hidden.specs.display = "hidden";
+    pdpState.detailContent = hidden;
+    const hiddenView = await renderPdp("en", IN_STOCK.code);
+    expect(hiddenView.container.querySelector("details[data-product-specs]")).toBeNull();
+    hiddenView.unmount();
+
+    const expanded = defaultProductDetailContent();
+    expanded.specs.display = "expanded";
+    expanded.specs.heading = "Care & shipping";
+    expanded.specs.items = [
+      {
+        id: "care",
+        label: "Care",
+        body: "Spot clean only.",
+        linkLabel: "Care guide",
+        linkHref: "https://isoffy.com/faq",
+        enabled: true,
+      },
+      {
+        id: "hidden-item",
+        label: "Hidden",
+        body: "Should not appear.",
+        linkLabel: "",
+        linkHref: "",
+        enabled: false,
+      },
+    ];
+    pdpState.detailContent = expanded;
+    const expandedView = await renderPdp("en", IN_STOCK.code);
+    const details = expandedView.container.querySelector("details[data-product-specs]");
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute("open")).toBe(true);
+    expect(details?.querySelector("summary")?.textContent).toContain("Care & shipping");
+    expect(details?.textContent).toContain("Spot clean only.");
+    expect(details?.textContent).not.toContain("Should not appear.");
+    const extLink = details?.querySelector('a[href="https://isoffy.com/faq"]');
+    expect(extLink?.getAttribute("target")).toBe("_blank");
   });
 
   it("emits PreOrder JSON-LD on purchasable restocking products and BreadcrumbList on order gift PDPs", async () => {

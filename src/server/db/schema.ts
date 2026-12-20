@@ -1,5 +1,6 @@
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { HomeContent } from "@/lib/home-content";
+import type { ProductDetailContent } from "@/lib/product-detail-content";
 
 import type { SeriesRow } from "@/lib/catalog/series-navigation";
 
@@ -33,6 +34,20 @@ export const homepageContent = sqliteTable("homepage_content", {
 export const homepageImages = sqliteTable("homepage_images", {
   id: text("id").primaryKey(),
   bytes: blob("bytes", { mode: "buffer" }).notNull(),
+  published: integer("published", { mode: "boolean" }).notNull().default(false),
+});
+
+export const productDetailContent = sqliteTable("product_detail_content", {
+  id: integer("id").primaryKey(),
+  revision: integer("revision").notNull(),
+  content: text("content", { mode: "json" }).$type<ProductDetailContent>().notNull(),
+});
+
+export const productDetailImages = sqliteTable("product_detail_images", {
+  id: text("id").primaryKey(),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
   published: integer("published", { mode: "boolean" }).notNull().default(false),
 });
 

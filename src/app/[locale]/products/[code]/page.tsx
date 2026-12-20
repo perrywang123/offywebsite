@@ -40,6 +40,7 @@ import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo/jsonld";
 import { Suspense } from "react";
 import { ProductBuyerPhotos } from "@/components/product/ProductBuyerPhotos";
 import { ProductDetailPhotos } from "@/components/product/ProductDetailPhotos";
+import { getPublishedProductDetailContent } from "@/server/product-detail-content/store";
 import { ProductGiftOffers } from "@/components/product/ProductGiftOffers";
 import { ProductLaunchCountdown } from "@/components/product/ProductLaunchCountdown";
 import { OrderGiftDetail } from "@/components/product/OrderGiftDetail";
@@ -178,6 +179,11 @@ export default async function ProductDetailPage({
   const releaseAt = product.releaseAt ?? null;
   const serverNow = Date.now();
   const previewWithoutSeries = product.isUpcoming && product.series === "merch";
+  const isOrdinaryDoll = product.series !== "merch" && !product.isUpcoming;
+  const detailContent = getPublishedProductDetailContent();
+  const visibleSpecItems = detailContent.specs.items.filter((item) => item.enabled);
+  const showSpecsBlock =
+    isOrdinaryDoll && detailContent.specs.display !== "hidden" && visibleSpecItems.length > 0;
 
   const t = await getTranslations("product");
   const tCommon = await getTranslations("common");
@@ -418,8 +424,62 @@ export default async function ProductDetailPage({
             )}
 
             <Suspense key={product.code + country + "-media"} fallback={null}>
-              <ProductDetailPhotos handle={product.code} country={country} />
+              <ProductDetailPhotos
+                handle={product.code}
+                country={country}
+                allowCustomGuides={isOrdinaryDoll}
+              />
             </Suspense>
+
+            {showSpecsBlock && (
+              <details
+                data-product-specs
+                open={detailContent.specs.display === "expanded" || undefined}
+                className="border-cream-line group border-t pt-3 text-sm"
+              >
+                <summary className="focus-ring text-ink flex cursor-pointer list-none items-center justify-between gap-4 py-1.5 font-medium marker:content-none">
+                  <span>{detailContent.specs.heading}</span>
+                  <span
+                    aria-hidden
+                    className="text-ink-muted shrink-0 transition-transform group-open:rotate-45"
+                  >
+                    ＋
+                  </span>
+                </summary>
+                <dl className="text-ink-soft mt-3 space-y-3 pb-1 text-xs leading-relaxed">
+                  {visibleSpecItems.map((item) => (
+                    <div key={item.id}>
+                      <dt className="text-ink font-medium">{item.label}</dt>
+                      <dd className="mt-0.5">
+                        {item.body}
+                        {item.linkLabel && item.linkHref && (
+                          <>
+                            {" "}
+                            {item.linkHref.startsWith("/") ? (
+                              <Link
+                                href={item.linkHref}
+                                className="text-ink underline underline-offset-2"
+                              >
+                                {item.linkLabel}
+                              </Link>
+                            ) : (
+                              <a
+                                href={item.linkHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-ink underline underline-offset-2"
+                              >
+                                {item.linkLabel}
+                              </a>
+                            )}
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
           </div>
         </div>
 

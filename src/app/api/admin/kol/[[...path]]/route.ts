@@ -12,6 +12,14 @@ import { diagnosticAdminGet, diagnosticAdminPost } from "@/server/checkout-diagn
 import { readPriorityCatalog, publishPriority } from "@/server/product-priority/store";
 import { loadHomeContent, publishHomeContent } from "@/server/home-content/store";
 import { homeImageResponse, storeHomeImage } from "@/server/home-content/media";
+import {
+  loadProductDetailContent,
+  publishProductDetailContent,
+} from "@/server/product-detail-content/store";
+import {
+  productDetailImageResponse,
+  storeProductDetailImage,
+} from "@/server/product-detail-content/media";
 import { getKolDb } from "@/server/kol/database";
 import { kolShopOrders } from "@/server/db/schema";
 import {
@@ -90,6 +98,12 @@ export async function GET(request: Request, context: Context) {
       if (path.length === 3 && path[1] === "media") return homeImageResponse(db, path[2], true);
       return json({ error: "not_found" }, 404);
     }
+    if (path[0] === "product-detail") {
+      if (path.length === 1) return json(loadProductDetailContent(db));
+      if (path.length === 3 && path[1] === "media")
+        return productDetailImageResponse(db, path[2], true);
+      return json({ error: "not_found" }, 404);
+    }
     if (path[0] === "meta") return await metaAdminGet(request, path);
     if (path[0] === "collabs") return collabsGet(db, path, request);
     if (path[0] === "state")
@@ -158,6 +172,13 @@ export async function POST(request: Request, context: Context) {
       if (path.length === 1)
         return json(await publishHomeContent(db, await request.json(), admin.id));
       if (path.length === 2 && path[1] === "media") return json(await storeHomeImage(db, request));
+      return json({ error: "not_found" }, 404);
+    }
+    if (path[0] === "product-detail") {
+      if (path.length === 1)
+        return json(publishProductDetailContent(db, await request.json(), admin.id));
+      if (path.length === 2 && path[1] === "media")
+        return json(await storeProductDetailImage(db, request));
       return json({ error: "not_found" }, 404);
     }
     if (path[0] === "logout") {

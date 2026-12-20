@@ -11,6 +11,7 @@ import { CheckoutDiagnostics } from "./CheckoutDiagnostics";
 import { SeriesEditor } from "./SeriesEditor";
 import { ProductPriorityEditor } from "./ProductPriorityEditor";
 import { HomeContentEditor } from "./HomeContentEditor";
+import { ProductDetailEditor } from "./ProductDetailEditor";
 export type View =
   | "collabs"
   | "partners"
@@ -21,7 +22,8 @@ export type View =
   | "meta"
   | "home-config"
   | "product-priority"
-  | "series";
+  | "series"
+  | "product-detail";
 type ConfirmationAction = { kind: string; id: string; title: string };
 type Filters = {
   query: string;
@@ -49,6 +51,7 @@ const nav = [
   ["home-config", "07", "首页配置"],
   ["product-priority", "08", "商品排序"],
   ["series", "09", "系列管理"],
+  ["product-detail", "10", "详情页配置"],
 ] as const;
 const labels: Record<string, string> = {
   active: "合作中",
@@ -112,6 +115,10 @@ const errorLabels: Record<string, string> = {
   homepage_image_missing: "图片读取失败，请重新上传。",
   homepage_image_invalid: "无法处理这张图片，请选择 JPG、PNG、WebP 或 AVIF。",
   homepage_image_too_large: "图片过大，请缩小后重试。",
+  product_detail_changed: "另一窗口已发布新的详情页配置，请重新读取后再修改。",
+  product_detail_image_missing: "规格图读取失败，请重新上传。",
+  product_detail_image_invalid: "无法处理这张图片，请选择 JPG、PNG、WebP 或 AVIF。",
+  product_detail_image_too_large: "图片过大，请缩小后重试。",
 };
 function errorLabel(reason: string) {
   if (/^shopify_admin_auth_http_\d+$/.test(reason))
@@ -446,11 +453,14 @@ export function AdminConsole({ view }: { view: View }) {
   const name = (id: string | null) => data.partners.find((p) => p.id === id)?.name ?? "—";
   const title = nav.find((n) => n[0] === view)!;
   const isHomeConfig = view === "home-config";
+  const isProductDetail = view === "product-detail";
   const isSeries = view === "series";
   const isPriority = view === "product-priority";
   const showCollabs =
     data.accountingMode === "collabs" &&
-    !["checkouts", "meta", "home-config", "product-priority", "series"].includes(view);
+    !["checkouts", "meta", "home-config", "product-priority", "series", "product-detail"].includes(
+      view,
+    );
   const partners = data.partners.filter(
     (p) =>
       !query ||
@@ -528,6 +538,7 @@ export function AdminConsole({ view }: { view: View }) {
                     "home-config",
                     "product-priority",
                     "series",
+                    "product-detail",
                   ].includes(key)
                 : key !== "collabs",
             )
@@ -556,7 +567,7 @@ export function AdminConsole({ view }: { view: View }) {
         {!isSeries && !isPriority && (
           <header className="page-heading">
             <div>
-              {!isHomeConfig && (
+              {!isHomeConfig && !isProductDetail && (
                 <p className="eyebrow">
                   OFFY / COLLABORATIONS <span>{title[1]}</span>
                 </p>
@@ -577,13 +588,22 @@ export function AdminConsole({ view }: { view: View }) {
                             ? "从一次点击，到 Shopify 响应，每一步都有据可查。"
                             : isHomeConfig
                               ? "管理首屏轮播、活动横幅和 The Latest from OFFY。"
-                              : "先核对，再锁单；线下付款，账内留痕。"}
+                              : isProductDetail
+                                ? "管理商品详情页的规格图模块以及规格与运费说明段落。"
+                                : "先核对，再锁单；线下付款，账内留痕。"}
               </p>
             </div>
             <div className="header-actions">
-              {isHomeConfig ? (
-                <a className="button" href={data.siteUrl} target="_blank" rel="noreferrer">
-                  打开首页 <span aria-hidden>↗</span>
+              {isHomeConfig || isProductDetail ? (
+                <a
+                  className="button"
+                  href={
+                    isProductDetail ? `${data.siteUrl.replace(/\/$/, "")}/products` : data.siteUrl
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {isProductDetail ? "打开商品列表" : "打开首页"} <span aria-hidden>↗</span>
                 </a>
               ) : (
                 <button
@@ -628,6 +648,7 @@ export function AdminConsole({ view }: { view: View }) {
         {!isSeries &&
           !isPriority &&
           !isHomeConfig &&
+          !isProductDetail &&
           data.health.shopifyAdminConfigured === false && (
             <p className="message" role="status">
               未配置 Shopify Admin{" "}
@@ -644,6 +665,13 @@ export function AdminConsole({ view }: { view: View }) {
         {view === "meta" && <MetaDiagnostics />}
         {isHomeConfig && (
           <HomeContentEditor
+            siteUrl={data.siteUrl}
+            request={api}
+            onSessionExpired={expireSession}
+          />
+        )}
+        {isProductDetail && (
+          <ProductDetailEditor
             siteUrl={data.siteUrl}
             request={api}
             onSessionExpired={expireSession}
@@ -668,6 +696,7 @@ export function AdminConsole({ view }: { view: View }) {
         {view !== "checkouts" &&
           view !== "meta" &&
           !isHomeConfig &&
+          !isProductDetail &&
           !isPriority &&
           view !== "collabs" &&
           data.accountingMode !== "collabs" && (
