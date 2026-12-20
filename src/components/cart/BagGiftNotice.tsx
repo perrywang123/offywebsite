@@ -1,58 +1,102 @@
 "use client";
 
+import { Link } from "@/i18n/navigation";
 import type { CartLine } from "@/lib/cart";
-import { orderGiftNames, SWAN_QUEEN_GIFT_CODE, type OrderGiftCode } from "@/lib/order-gifts";
+import { isOrderGiftCode } from "@/lib/order-gifts";
 import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
-import { useOrderGiftEligibility } from "./useOrderGiftEligibility";
+import type { CheckoutRedirectState } from "./useCheckoutRedirect";
+import type { GiftNotice } from "./useBagGifts";
 
-type Check = ReturnType<typeof useOrderGiftEligibility>;
+const name = (code: string) => (code === TOTE_GIFT_CODE ? "tote" : "SWAN QUEEN");
 
-function getNotice(code: OrderGiftCode, { data, retry }: Check, variant?: string) {
-  const name = code === TOTE_GIFT_CODE ? "tote gift" : orderGiftNames[code];
-  if (data === undefined) return { code, message: `Checking ${name} eligibility…` };
-  if (data === null)
-    return {
-      code,
-      message: `Could not verify ${name}. Recheck it or remove it to continue.`,
-      retry,
-    };
-  if (!data.availableVariantIds.length || (variant && !data.availableVariantIds.includes(variant)))
-    return {
-      code,
-      message:
-        code === TOTE_GIFT_CODE
-          ? "Choose an available tote style or remove the gift to continue."
-          : "SWAN QUEEN is unavailable as a gift. Remove it to continue.",
-    };
-  const missing = data.minimum - data.qualifyingQuantity;
-  return missing > 0
-    ? {
-        code,
-        message: `Add ${missing} more eligible OFFY${missing === 1 ? "" : "s"} or remove the ${name} to continue.`,
-      }
-    : null;
+export function checkoutLabel(notices: GiftNotice[], fallback: string) {
+  if (!notices.length) return fallback;
+  return notices.length > 1
+    ? "Checkout without gifts"
+    : "Checkout without " + name(notices[0].code);
 }
 
-export function useBagGiftChecks(lines: readonly CartLine[], active: boolean) {
-  const tote = active ? lines.find((line) => line.code === TOTE_GIFT_CODE)?.variantId : undefined;
-  const swan = active && lines.some((line) => line.code === SWAN_QUEEN_GIFT_CODE);
-  const toteCheck = useOrderGiftEligibility(TOTE_GIFT_CODE, lines, Boolean(tote));
-  const swanCheck = useOrderGiftEligibility(SWAN_QUEEN_GIFT_CODE, lines, swan);
-  return [
-    tote ? getNotice(TOTE_GIFT_CODE, toteCheck, tote) : null,
-    swan ? getNotice(SWAN_QUEEN_GIFT_CODE, swanCheck) : null,
-  ].filter((notice) => notice !== null);
+function message({ code, reason, missing }: GiftNotice) {
+  const label = code === TOTE_GIFT_CODE ? "Tote gift" : "SWAN QUEEN";
+  switch (reason) {
+    case "style":
+      return "Tote gift removed. Please choose a style to claim it.";
+    case "minimum":
+      return `${label} removed. Add ${missing} more eligible OFFY${missing === 1 ? "" : "s"} to claim it.`;
+    case "quantity":
+      return (
+        label + " removed. Gifts require a qualifying purchase and are limited to one per order."
+      );
+    case "unavailable":
+      return code === TOTE_GIFT_CODE
+        ? "Your tote style is unavailable and has been removed."
+        : "SWAN QUEEN is unavailable and has been removed.";
+    case "retry":
+      return "We couldn’t verify your " + name(code) + " gift. Retry or continue without it.";
+  }
 }
 
-export function BagGiftNotice({ checks }: { checks: ReturnType<typeof useBagGiftChecks> }) {
-  return checks.map(({ code, message, retry }) => (
-    <p key={code} role="status" className="text-ink-soft mb-3 text-xs leading-relaxed">
-      {message}{" "}
-      {retry && (
-        <button type="button" className="underline" onClick={retry}>
-          Recheck gift
-        </button>
-      )}
-    </p>
-  ));
+export function BagGiftNotice({
+  notices,
+  refresh,
+  close,
+}: {
+  notices: GiftNotice[];
+  refresh: () => Promise<boolean>;
+  close?: () => void;
+}) {
+  return notices.map((notice) => {
+    const { code, reason } = notice;
+    const shop = reason === "minimum" || reason === "quantity";
+    const action =
+      "tap-target--quiet inline-flex items-center underline underline-offset-4 font-medium text-ink";
+    return (
+      <div
+        key={code}
+        className="border-cream-line text-ink-soft border-t pt-3 text-sm leading-snug"
+      >
+        <p role="status">{message(notice)}</p>
+        {reason === "retry" ? (
+          <button type="button" className={action} onClick={() => void refresh()}>
+            Recheck gift
+          </button>
+        ) : (
+          <Link className={action} href={shop ? "/products" : "/products/" + code} onClick={close}>
+            {shop ? "Shop OFFYs" : code === TOTE_GIFT_CODE ? "Choose a style" : "View gift"}
+          </Link>
+        )}
+      </div>
+    );
+  });
+}
+
+// A final Shopify rejection can arrive after a successful bag check. Never
+// resubmit automatically or remove a different, verified gift from the order.
+export function GiftCheckoutFallback({
+  checkout,
+  lines,
+  disabled,
+}: {
+  checkout: CheckoutRedirectState;
+  lines: CartLine[];
+  disabled: boolean;
+}) {
+  const rejected = checkout.blocked?.filter((item) => isOrderGiftCode(item.code)) ?? [];
+  const omit = lines.filter(
+    (line) =>
+      isOrderGiftCode(line.code) &&
+      (checkout.failed || rejected.some((item) => item.code === line.code)),
+  );
+  if (!omit.length || !lines.some((line) => !isOrderGiftCode(line.code))) return null;
+  const next = lines.filter((line) => !omit.includes(line));
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="tap-target--quiet text-ink mb-2 w-full text-sm font-medium underline underline-offset-4 disabled:opacity-50"
+      onClick={() => void checkout.startCheckout(next)}
+    >
+      {omit.length > 1 ? "Checkout without gifts" : "Checkout without " + name(omit[0].code)}
+    </button>
+  );
 }

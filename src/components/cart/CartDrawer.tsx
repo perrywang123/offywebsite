@@ -8,19 +8,21 @@ import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { cartTotal, formatPrice } from "@/lib/pricing";
-import { useCart, type CartCatalogEntry } from "./CartProvider";
+import { formatPrice } from "@/lib/pricing";
+import { useCart } from "./CartProvider";
 import { useCheckoutRedirect } from "./useCheckoutRedirect";
 import { BagCheckoutBlocked } from "./BagCheckoutBlocked";
 import { useScrollLock } from "@/hooks/useScrollLock";
-import type { CartLine } from "@/lib/cart";
-import { TOTE_GIFT_CODE, toteGiftPath } from "@/lib/tote-gift";
-import { BagGiftNotice, useBagGiftChecks } from "./BagGiftNotice";
+import { bagSummary } from "@/components/cart/bagSummary";
+import { toteGiftPath } from "@/lib/tote-gift";
+import { BagGiftNotice, checkoutLabel, GiftCheckoutFallback } from "./BagGiftNotice";
 import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export function CartDrawer() {
   const {
     lines,
+    giftNotices = [],
+    checkingGifts,
     catalog,
     catalogLoaded,
     catalogStatus,
@@ -39,7 +41,6 @@ export function CartDrawer() {
   // Checkout验证失败留在原地，购物袋内容保留。
 
   const checkout = useCheckoutRedirect(refresh);
-  const giftChecks = useBagGiftChecks(lines, isOpen && catalogStatus === "ready");
   const removeLine = (code: string) => {
     checkout.clearBlocked();
     remove(code);
@@ -86,29 +87,12 @@ export function CartDrawer() {
 
   // `catalog`(来自 /api/products 实时拉取)未加载完成前不做"商品不存在"的
   // 判定,避免把"数据还没到"误判成"购物车是空的"闪烁一下。
-  const items = lines
-    .map((line) => ({ line, product: catalog[line.code] }))
-    .filter((x): x is { line: CartLine; product: CartCatalogEntry } => Boolean(x.product));
-
-  // 逐行按**该行自己的币种**格式化(价格来自 /api/products,已按访客市场返回);
-  // 小计交给 cartTotal:它绝不会把不同币种的金额相加,而是置位 mixed 让我们提示。
-  const subtotal = cartTotal(
-    items.map((x) => ({
-      priceCents: x.line.code === SWAN_QUEEN_GIFT_CODE ? 0 : x.product.priceCents,
-      currency: x.product.currency,
-      quantity: x.line.quantity,
-    })),
+  const { items, subtotal, missing, hasOnHoldItems, hasSoldOutItems, disabled } = bagSummary(
+    lines,
+    catalog,
+    checkout.pending || !!checkingGifts,
   );
-
-  const missing = lines.filter((line) => !catalog[line.code]);
-  const overPurchaseLimit = items.some(
-    ({ line, product }) =>
-      product.maxQuantityPerOrder !== undefined && line.quantity > product.maxQuantityPerOrder,
-  );
-  const hasOnHoldItems = items.some(({ product }) => product.purchaseStatus?.kind === "on-hold");
-  const hasSoldOutItems = items.some(
-    ({ product }) => !product.available && product.purchaseStatus?.kind !== "on-hold",
-  );
+  const notices = <BagGiftNotice notices={giftNotices} refresh={refresh} close={close} />;
   if (!mounted) return null;
 
   return (
@@ -157,6 +141,7 @@ export function CartDrawer() {
         ) : lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center lg:px-6">
             <p className="text-base font-medium">{t("empty")}</p>
+            {notices}
             <p className="text-ink-muted text-sm">{t("emptyHint")}</p>
             <Link
               href="/products"
@@ -173,8 +158,7 @@ export function CartDrawer() {
                 <UnavailableBagLine
                   key={line.code}
                   quantity={line.quantity}
-                  toteGift={line.code === TOTE_GIFT_CODE}
-                  onChooseStyle={close}
+
                   onRemove={() => removeLine(line.code)}
                 />
               ))}
@@ -267,6 +251,7 @@ export function CartDrawer() {
                   </div>
                 </li>
               ))}
+              {giftNotices.length > 0 && <li className="px-4 pt-2 lg:px-6">{notices}</li>}
             </ul>
             <footer className="border-cream-line bg-cream-deep safe-b border-t px-4 pt-4 lg:px-6 lg:pt-6 lg:pb-6">
               <CountryTrigger variant="bag" onOpen={close} />
@@ -334,26 +319,22 @@ export function CartDrawer() {
               {checkout.blocked && (
                 <BagCheckoutBlocked items={checkout.blocked} catalog={catalog} />
               )}
-              <BagGiftNotice checks={giftChecks} />
+              <GiftCheckoutFallback checkout={checkout} lines={lines} disabled={disabled} />
               {/* 这是一次"动作"(建 Shopify cart 后整页跳走),不是站内导航,
                   所以用 button;键盘可达性由原生 button 保证(Tab / Enter / Space)。
                   加载中 disabled + aria-busy:既挡住连点,也让读屏知道正在处理。 */}
               <button
                 type="button"
                 onClick={() => void checkout.startCheckout(items.map(({ line }) => line))}
-                disabled={
-                  checkout.pending ||
-                  missing.length > 0 ||
-                  overPurchaseLimit ||
-                  giftChecks.length > 0 ||
-                  subtotal.mixed ||
-                  hasOnHoldItems ||
-                  hasSoldOutItems
-                }
+                disabled={disabled}
                 aria-busy={checkout.pending}
                 className="bg-accent text-cream hover:bg-accent-deep flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-colors disabled:opacity-70"
               >
-                {checkout.pending ? t("checkoutRedirecting") : ta("checkout")}
+                {checkout.pending
+                  ? t("checkoutRedirecting")
+                  : checkingGifts
+                    ? "Checking gifts…"
+                    : checkoutLabel(giftNotices, ta("checkout"))}
               </button>
             </footer>
           </>

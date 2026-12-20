@@ -137,13 +137,22 @@ describe("CartProvider 健壮性", () => {
   it("restores the explicitly selected tote style through the variant-aware market lookup", async () => {
     const variantId = "gid://shopify/ProductVariant/22";
     const gift = { code: TOTE_GIFT_CODE, quantity: 1, variantId };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([gift]));
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([{ code: PRODUCT.code, quantity: 3 }, gift]),
+    );
     const get = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url === "/api/cart/tote-gift")
+        return Response.json({
+          minimum: 3,
+          qualifyingQuantity: 3,
+          availableVariantIds: [variantId],
+        });
       const pack = { ...PRODUCT, code: TOTE_GIFT_CODE };
       return Response.json(
         url === "/api/products"
-          ? { products: [pack] }
+          ? { products: [PRODUCT, pack] }
           : {
               product: { ...pack, variantId, styleName: "Sleeping" },
             },
@@ -156,7 +165,7 @@ describe("CartProvider 健壮性", () => {
       </CartProvider>,
     );
     await waitFor(() => expect(screen.getByTestId("tote-style")).toHaveTextContent("Sleeping"));
-    expect(lines()).toEqual([gift]);
+    expect(lines()).toEqual([{ code: PRODUCT.code, quantity: 3 }, gift]);
     expect(get).toHaveBeenCalledWith(
       `/api/products/${TOTE_GIFT_CODE}?variant=${encodeURIComponent(variantId)}`,
       expect.anything(),

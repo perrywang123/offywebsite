@@ -31,6 +31,7 @@
 - 触摸手势由 touchend/touchcancel 完成；兼容 Pointer Events 的隐式捕获释放不能提前取消触摸。鼠标/笔的松开、取消和捕获丢失只处理所属 pointerId。触摸验收须覆盖浏览器实际生成的 pointerup → lostpointercapture → touchend 顺序，不能只用缩小视口后的鼠标拖动代替。
 - 浏览器/搜索图标使用用户 2026-11-17 提供的方形黑白 OFFY 画稿（public/assets/brand/offy-search-logo.png），等比生成 96×96 PNG；保持完整画稿，不拉伸、不改变 Header 横版 Logo。
 - 页面进入动画的 transform 会影响 fixed 定位。PDP 手机购买条使用 sticky bottom-0；上排市场价格与 1 OFFY · 当前币种，下排等宽 Add to Bag 描边 / Buy Now 黑底胶囊，48px 高、10px 间距。桌面在原信息区并列双按钮。立即购买仅当前商品 1 件，不改已有袋子；跳转中禁用两按钮，失败原地重试。预告 quick view Portal 到 body。
+- 购物袋抽屉与独立页按赠品分别显示移除原因、补足数量与重选或重试入口。无效赠品不计入角标和小计，结账按钮明确标注跳过的赠品。普通商品缺货、不可售、超限和市场校验仍会阻止结账。
 - 购物袋运费提示采用小型线性购物车图标、浅灰竖分隔线与两段灰色说明组合；文字自然换行，与小计和 Checkout 保持明确间距。装饰图标不参与读屏，实际运费仍由 Shopify 结账确定。
 - Shopify 标记为 `restocking` 且当前可买的商品使用浅米色 Pre-order 标签。桌面购买区、手机吸底条和购物袋商品价格下展示完整预计发货日期，日期未定时使用 May take longer to ship。首页商品卡、商品列表及相关商品使用短日期。Shopify 标记为 `on hold` 的商品保留图文和详情链接，使用中性 Sold out 标签，购买区展示 No restock planned at this time. 购物袋保留该行供移除，并提示移除售罄商品后再结算。状态文案在窄屏自然换行。
 - 现货普通商品的详情页（2026-12-19 确认方案 A1）：优先读取 Shopify 商品单行文本元字段 `custom.estimated_delivery`，未设置时从描述独立到货说明句提取送达时效，并在展示时移除正文中重复的该独立句。状态区位于商品名与价格下方（桌面紧贴 Add to Bag / Buy Now 上方，手机位于 Gifts with purchase 上方），不增加额外横分隔线，也不在手机吸底购买条重复。采用浅鼠尾草绿胶囊标签（`#e6f1e3` 底、`#2c5e2b` 字、`#4c8a4a` 圆点，In stock）配舒展间距的时效文案（手机 `Est. delivery` / 桌面 `Estimated delivery` + 等宽主色时效），与 Pre-order / Sold out 状态标签家族同源；Pre-order、on hold、售罄、Coming Soon 及赠礼页均不显示现货到货提示。

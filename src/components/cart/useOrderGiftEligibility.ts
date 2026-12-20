@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import type { CartLine } from "@/lib/cart";
 import { isOrderGiftCode, type OrderGiftCode } from "@/lib/order-gifts";
@@ -19,15 +19,20 @@ export function useOrderGiftEligibility(
   code: OrderGiftCode,
   lines: readonly CartLine[],
   enabled = true,
+  snapshot?: object,
 ) {
   const market = useOptionalMarket();
   const country = market?.state.country;
   const ready = market?.ready ?? true;
   const reloadDestination = market?.reloadDestination;
   const [attempt, setAttempt] = useState(0);
-  const [settled, setSettled] = useState<{ key: string; data: Eligibility | null }>();
+  const [settled, setSettled] = useState<{ key: object; data: Eligibility | null }>();
   const body = JSON.stringify(lines.filter(({ code }) => !isOrderGiftCode(code)));
-  const key = JSON.stringify([code, country, body, attempt]);
+  // Ignore stale checks after re-opening the bag or refreshing the market catalog.
+  const key = useMemo(
+    () => ({ code, country, body, attempt, snapshot, enabled, ready }),
+    [code, country, body, attempt, snapshot, enabled, ready],
+  );
 
   useEffect(() => {
     if (!enabled || !ready) return;

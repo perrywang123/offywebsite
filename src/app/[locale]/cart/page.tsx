@@ -7,25 +7,38 @@ import { CommerceUnavailable } from "@/components/CommerceUnavailable";
 import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { cartTotal, formatPrice } from "@/lib/pricing";
-import { useCart, type CartCatalogEntry } from "@/components/cart/CartProvider";
+import { formatPrice } from "@/lib/pricing";
+import { useCart } from "@/components/cart/CartProvider";
 import { useCheckoutRedirect } from "@/components/cart/useCheckoutRedirect";
 import { BagCheckoutBlocked } from "@/components/cart/BagCheckoutBlocked";
-import { BagGiftNotice, useBagGiftChecks } from "@/components/cart/BagGiftNotice";
-import type { CartLine } from "@/lib/cart";
-import { TOTE_GIFT_CODE, toteGiftPath } from "@/lib/tote-gift";
+import {
+  BagGiftNotice,
+  checkoutLabel,
+  GiftCheckoutFallback,
+} from "@/components/cart/BagGiftNotice";
+import { bagSummary } from "@/components/cart/bagSummary";
+import { toteGiftPath } from "@/lib/tote-gift";
 import { SWAN_QUEEN_GIFT_CODE } from "@/lib/order-gifts";
 
 export default function CartPage() {
   // 否则本地完全没有记录的新商品(如本次新发现的 noir/wander/fable 等)
   // 加入购物车后会在这个页面被静默过滤掉,表现为"购物车显示是空的"。
-  const { lines, catalog, catalogLoaded, catalogStatus, refresh, setQty, remove } = useCart();
+  const {
+    lines,
+    giftNotices = [],
+    checkingGifts,
+    catalog,
+    catalogLoaded,
+    catalogStatus,
+    refresh,
+    setQty,
+    remove,
+  } = useCart();
   const locale = useLocale();
   const t = useTranslations("common.cart");
   const ta = useTranslations("common.actions");
   // 与购物袋抽屉保持同一条链路:直接去 Shopify 结算页,失败时原地重试。
   const checkout = useCheckoutRedirect(refresh);
-  const giftChecks = useBagGiftChecks(lines, catalogStatus === "ready");
   const removeLine = (code: string) => {
     checkout.clearBlocked();
     remove(code);
@@ -35,28 +48,12 @@ export default function CartPage() {
     setQty(code, quantity);
   };
 
-  const items = lines
-    .map((line) => ({ line, product: catalog[line.code] }))
-    .filter((x): x is { line: CartLine; product: CartCatalogEntry } => Boolean(x.product));
-
-  // 行价按各行自己的币种显示;小计由 cartTotal 汇总(混币时不硬加,只置位提示)。
-  const subtotal = cartTotal(
-    items.map((x) => ({
-      priceCents: x.line.code === SWAN_QUEEN_GIFT_CODE ? 0 : x.product.priceCents,
-      currency: x.product.currency,
-      quantity: x.line.quantity,
-    })),
+  const { items, subtotal, missing, hasOnHoldItems, hasSoldOutItems, disabled } = bagSummary(
+    lines,
+    catalog,
+    checkout.pending || !!checkingGifts,
   );
-
-  const missing = lines.filter((line) => !catalog[line.code]);
-  const overPurchaseLimit = items.some(
-    ({ line, product }) =>
-      product.maxQuantityPerOrder !== undefined && line.quantity > product.maxQuantityPerOrder,
-  );
-  const hasOnHoldItems = items.some(({ product }) => product.purchaseStatus?.kind === "on-hold");
-  const hasSoldOutItems = items.some(
-    ({ product }) => !product.available && product.purchaseStatus?.kind !== "on-hold",
-  );
+  const notices = <BagGiftNotice notices={giftNotices} refresh={refresh} />;
   if (catalogStatus === "unavailable")
     return (
       <div className="container-site section-y">
@@ -80,6 +77,7 @@ export default function CartPage() {
       {lines.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-ink-soft text-lg">{t("empty")}</p>
+          {notices}
           <p className="text-ink-muted mt-2 text-sm">{t("emptyHint")}</p>
           <Link
             href="/products"
@@ -95,7 +93,7 @@ export default function CartPage() {
               <UnavailableBagLine
                 key={line.code}
                 quantity={line.quantity}
-                toteGift={line.code === TOTE_GIFT_CODE}
+
                 onRemove={() => removeLine(line.code)}
               />
             ))}
@@ -190,6 +188,7 @@ export default function CartPage() {
                 </div>
               </li>
             ))}
+            {giftNotices.length > 0 && <li className="pt-2">{notices}</li>}
           </ul>
 
           <aside className="bg-paper h-fit rounded-2xl p-6">
@@ -236,24 +235,20 @@ export default function CartPage() {
                 (方案 P0-3 / R12:两个调用点都必须处理,否则这里会变成
                 "提示了但不跳转"的死界面)。 */}
             {checkout.blocked && <BagCheckoutBlocked items={checkout.blocked} catalog={catalog} />}
-            <BagGiftNotice checks={giftChecks} />
+            <GiftCheckoutFallback checkout={checkout} lines={lines} disabled={disabled} />
             {/* 直接建 Shopify cart 并整页跳转到其结算页;加载中禁用 + aria-busy 防连点。 */}
             <button
               type="button"
               onClick={() => void checkout.startCheckout(items.map(({ line }) => line))}
-              disabled={
-                checkout.pending ||
-                missing.length > 0 ||
-                overPurchaseLimit ||
-                giftChecks.length > 0 ||
-                subtotal.mixed ||
-                hasOnHoldItems ||
-                hasSoldOutItems
-              }
+              disabled={disabled}
               aria-busy={checkout.pending}
               className="bg-accent text-paper hover:bg-accent-deep flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-colors disabled:opacity-70"
             >
-              {checkout.pending ? t("checkoutRedirecting") : ta("checkout")}
+              {checkout.pending
+                ? t("checkoutRedirecting")
+                : checkingGifts
+                  ? "Checking gifts…"
+                  : checkoutLabel(giftNotices, ta("checkout"))}
             </button>
           </aside>
         </div>

@@ -17,7 +17,7 @@ import { cartCreate, type CartLineInput, type ShopifyCart } from "./client";
 import { observeCheckout } from "@/lib/checkout-diagnostics";
 import { shopifyCheckoutReturnUrl } from "@/lib/checkout-intent";
 import { TOTE_GIFT_CODE } from "@/lib/tote-gift";
-import { isOrderGiftCode, SWAN_QUEEN_GIFT_CODE, type OrderGiftCode } from "@/lib/order-gifts";
+import { isOrderGiftCode, type OrderGiftCode } from "@/lib/order-gifts";
 import type { Product } from "@/lib/catalog/types";
 import { readOrderGiftRules, orderGiftEligibility } from "../../shopify/order-gifts";
 
@@ -244,20 +244,19 @@ export class ShopifyPaymentProvider implements PaymentProvider {
           ({ id }) => id !== tote.variantId && confirmed.has(id),
         );
         if (changedLine || additionalTote) throw new Error("gift_cart_lines_changed");
-        const swan = selectedGifts.get(SWAN_QUEEN_GIFT_CODE);
-        if (swan) {
-          const cost = cart.lines.nodes.find(({ merchandise }) => merchandise.id === swan.variantId)
+        for (const gift of selectedGifts.values()) {
+          const cost = cart.lines.nodes.find(({ merchandise }) => merchandise.id === gift.variantId)
             ?.cost?.totalAmount;
           if (
             !cost ||
             !/^0+(?:\.0+)?$/.test(cost.amount) ||
-            cost.currencyCode !== swan.product.currency
+            cost.currencyCode !== gift.product.currency
           )
             return {
               ok: false,
               status: 400,
               error: "gift_not_free",
-              items: [{ code: swan.requestCode, reason: "gift_not_free" }],
+              items: [{ code: gift.requestCode, reason: "gift_not_free" }],
             };
         }
       }

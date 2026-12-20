@@ -125,6 +125,7 @@ describe("illustrated tote gift checkout", () => {
     items: Array<{ code: string; quantity: number; variantId?: string }>,
     activeRule: typeof rule | undefined = rule,
     droppedId?: string,
+    giftTotal = "0.00",
   ) {
     const createCart = vi.fn(async (lines: { merchandiseId: string; quantity: number }[]) => ({
       id: "gid://shopify/Cart/test",
@@ -132,7 +133,16 @@ describe("illustrated tote gift checkout", () => {
       lines: {
         nodes: lines
           .filter(({ merchandiseId }) => merchandiseId !== droppedId)
-          .map(({ merchandiseId, quantity }) => ({ merchandise: { id: merchandiseId }, quantity })),
+          .map(({ merchandiseId, quantity }) => ({
+            merchandise: { id: merchandiseId },
+            quantity,
+            cost: {
+              totalAmount: {
+                amount: merchandiseId === chosen ? giftTotal : "149.70",
+                currencyCode: "USD",
+              },
+            },
+          })),
         pageInfo: { hasNextPage: false },
       },
     }));
@@ -155,6 +165,15 @@ describe("illustrated tote gift checkout", () => {
     );
     return { result, createCart };
   }
+
+  it("blocks a tote charge and identifies the optional gift for recovery", async () => {
+    const { result } = await submit([buy, reward], rule, undefined, "20.00");
+    expect(result).toMatchObject({
+      ok: false,
+      error: "gift_not_free",
+      items: [{ code: toteCode, reason: "gift_not_free" }],
+    });
+  });
 
   it("passes the selected style rather than the first variant", async () => {
     const { result, createCart } = await submit([buy, reward]);

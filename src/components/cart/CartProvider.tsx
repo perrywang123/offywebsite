@@ -26,6 +26,7 @@ import {
   productPurchaseStatusSchema,
   type ProductPurchaseStatus,
 } from "@/lib/catalog/purchase-status";
+import { useBagGifts, type GiftNotice } from "./useBagGifts";
 const STORAGE_KEY = "offy.cart.v1";
 export interface CartCatalogEntry {
   code: string;
@@ -43,6 +44,8 @@ interface CartContextValue {
   lines: CartState;
   catalog: Record<string, CartCatalogEntry>;
   catalogStatus: CatalogStatus;
+  giftNotices: GiftNotice[];
+  checkingGifts: boolean;
   catalogLoaded: boolean;
   count: number;
   isOpen: boolean;
@@ -129,6 +132,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartState>([]),
     linesRef = useRef<CartState>([]);
   const [catalog, setCatalog] = useState<Record<string, CartCatalogEntry>>({});
+  const [failedGifts, setFailedGifts] = useState<Set<string>>(new Set());
+  const [removedGifts, setRemovedGifts] = useState<GiftNotice[]>([]);
   const [catalogStatus, setStatus] = useState<CatalogStatus>("loading");
   const [isOpen, setOpen] = useState(false),
     [mounted, setMounted] = useState(false);
@@ -136,17 +141,43 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     generation = useRef(0),
     alive = useRef(true),
     closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const updateLines = useCallback((next: CartState) => {
+  const updateLines = useCallback((next: CartState, removed: GiftNotice[] = []) => {
+    setRemovedGifts((previous) =>
+      removed.length
+        ? [...previous.filter((item) => !removed.some((r) => r.code === item.code)), ...removed]
+        : [],
+    );
+    const previous = linesRef.current;
     linesRef.current = next;
     setLines(next);
     if (hydrated.current) {
       try {
+        // Automatic cleanup in a background tab must not overwrite a newer purchase.
+        if (removed.length && JSON.stringify(savedLines()) !== JSON.stringify(previous)) return;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
         /* storage unavailable; session bag still works */
       }
     }
   }, []);
+  const exclude = useCallback(
+    (source: CartState, issues: GiftNotice[]) => {
+      if (source !== linesRef.current) return;
+      updateLines(
+        source.filter((line) => !issues.some((issue) => issue.code === line.code)),
+        issues,
+      );
+    },
+    [updateLines],
+  );
+  const reviewed = useBagGifts(
+    lines,
+    catalog,
+    catalogStatus === "ready" && marketReady,
+    failedGifts,
+    exclude,
+  );
+
   const refresh = useCallback(async (): Promise<boolean> => {
     const request = ++generation.current;
     setStatus((prev) => (prev === "unavailable" ? "unavailable" : "loading"));
@@ -163,9 +194,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         throw new Error("destination_changed");
       }
       if (!res.ok) throw new Error("catalog_unavailable");
-      const body = z.object({ products: z.array(itemSchema) }).parse(await res.json());
+      const failed = new Set<string>();
+      const body = z.object({ products: z.array(z.unknown()) }).parse(await res.json());
+      const products = body.products.flatMap((raw) => {
+        const parsed = itemSchema.safeParse(raw);
+        if (parsed.success) return [parsed.data];
+        const code = z.object({ code: z.string() }).safeParse(raw);
+        if (!code.success || !isOrderGiftCode(code.data.code)) throw parsed.error;
+        return [];
+      });
       const map: Record<string, CartCatalogEntry> = Object.fromEntries(
-        body.products.filter((p) => p.code !== TOTE_GIFT_CODE).map((p) => [p.code, entry(p)]),
+        products.filter((p) => p.code !== TOTE_GIFT_CODE).map((p) => [p.code, entry(p)]),
       );
       const missing = new Set<string>();
       await Promise.all(
@@ -177,28 +216,43 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               missing.add(line.code);
               return;
             }
-            const variant = isToteGift ? `?variant=${encodeURIComponent(line.variantId!)}` : "";
-            const detail = await fetch(`/api/products/${encodeURIComponent(line.code)}${variant}`, {
-              headers: expectedCountry ? { "X-Offy-Expected-Country": expectedCountry } : undefined,
-              cache: "no-store",
-              signal: AbortSignal.timeout(10000),
-            });
-            if (detail.status === 409) {
-              reloadDestination?.(current.length > 0);
-              throw new Error("destination_changed");
-            }
-            if (detail.status === 404) {
+            try {
+              const variant = isToteGift ? `?variant=${encodeURIComponent(line.variantId!)}` : "";
+              const detail = await fetch(
+                `/api/products/${encodeURIComponent(line.code)}${variant}`,
+                {
+                  headers: expectedCountry
+                    ? { "X-Offy-Expected-Country": expectedCountry }
+                    : undefined,
+                  cache: "no-store",
+                  signal: AbortSignal.timeout(10000),
+                },
+              );
+              if (detail.status === 409) {
+                reloadDestination?.(current.length > 0);
+                throw new Error("destination_changed");
+              }
+              if (detail.status === 404) {
+                missing.add(line.code);
+                return;
+              }
+              if (!detail.ok) throw new Error("catalog_unavailable");
+              const product = itemSchema.parse((await detail.json()).product);
+              if (
+                product.code !== line.code ||
+                (isToteGift && (product.variantId !== line.variantId || !product.styleName))
+              )
+                throw new Error("product_mismatch");
+              map[line.code] = entry(product);
+            } catch (error) {
+              if (
+                !isOrderGiftCode(line.code) ||
+                (error instanceof Error && error.message === "destination_changed")
+              )
+                throw error;
+              failed.add(line.code);
               missing.add(line.code);
-              return;
             }
-            if (!detail.ok) throw new Error("catalog_unavailable");
-            const product = itemSchema.parse((await detail.json()).product);
-            if (
-              product.code !== line.code ||
-              (isToteGift && (product.variantId !== line.variantId || !product.styleName))
-            )
-              throw new Error("product_mismatch");
-            map[line.code] = entry(product);
           }),
       );
       if (!alive.current || request !== generation.current) return false;
@@ -218,6 +272,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       } catch {
         /* optional observation only */
       }
+      setFailedGifts(failed);
       setCatalog(map);
       setStatus("ready");
       return true;
@@ -268,11 +323,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const value = useMemo<CartContextValue>(
     () => ({
-      lines,
+      lines: reviewed.lines,
+      giftNotices: [
+        ...removedGifts,
+        ...reviewed.issues.filter((issue) => issue.reason === "retry"),
+      ],
       catalog,
       catalogStatus,
       catalogLoaded: catalogStatus !== "loading",
-      count: cartCount(lines),
+      checkingGifts: reviewed.checking,
+      count: cartCount(reviewed.lines),
       isOpen,
       mounted,
       refresh,
@@ -338,7 +398,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setStatus("ready");
       },
     }),
-    [lines, catalog, catalogStatus, isOpen, mounted, refresh, updateLines, open, close],
+    [
+      reviewed,
+      removedGifts,
+      catalog,
+      catalogStatus,
+      isOpen,
+      mounted,
+      refresh,
+      updateLines,
+      open,
+      close,
+    ],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

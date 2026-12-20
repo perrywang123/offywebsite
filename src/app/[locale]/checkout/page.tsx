@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { checkoutRedirectUrl } from "@/lib/checkout-redirect";
+import { isOrderGiftCode } from "@/lib/order-gifts";
 import { cartTotal, formatPrice } from "@/lib/pricing";
 import { useCart, type CartCatalogEntry } from "@/components/cart/CartProvider";
 import { ProductStatusNotice } from "@/components/product/ProductStatusNotice";
@@ -86,7 +87,7 @@ const inputCls =
 export default function CheckoutPage() {
   // 否则本地完全没有记录的新商品加入购物车后会在结算页被静默过滤掉,
   // 表现为"购物车显示是空的",无法下单。
-  const { lines, catalog, catalogLoaded, catalogStatus, refresh } = useCart();
+  const { lines, catalog, catalogLoaded, catalogStatus, refresh, giftNotices } = useCart();
   const locale = useLocale();
   const t = useTranslations("checkout");
   const tCart = useTranslations("common.cart");
@@ -206,6 +207,10 @@ export default function CheckoutPage() {
         <CommerceUnavailable scene="bag" retry={refresh} />
       ) : !catalogLoaded ? (
         <p className="text-ink-muted text-center text-sm">{tCart("loading")}</p>
+      ) : giftNotices?.length || lines.some((line) => isOrderGiftCode(line.code)) ? (
+        <Link href="/cart" className="tap-target--quiet underline">
+          Review gifts and check out in your bag
+        </Link>
       ) : items.length === 0 ? (
         <div className="text-center">
           <p className="text-ink-muted">{t("empty")}</p>

@@ -38,7 +38,7 @@ export function BagCheckoutBlocked({
           </p>
         ))}
       {items.some(({ reason }) => reason === "gift_not_free") && (
-        <p>Shopify could not confirm SWAN QUEEN is free. Remove the gift or try again.</p>
+        <p>Shopify could not confirm the gift is free. Retry or continue without it.</p>
       )}
       {items.some(({ reason }) => reason === "gift_style_required") && (
         <p>Choose an available tote style or remove the gift to continue.</p>

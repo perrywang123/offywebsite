@@ -358,7 +358,7 @@ The `offy-illustrated-tote-bag` product route SHALL present the responsive illus
 
 - **WHEN** the active rule, three-piece threshold, one-use cap, reward variant or market availability cannot be verified, or the bag no longer meets the rule
 - **THEN** the gift remains unclaimable and checkout with the gift is refused before Shopify cart creation
-- **AND** the bag gives an actionable message and retains the item for replacement or removal
+- **AND** the bag gives an actionable message and excludes the gift with a reselection or retry option
 - **AND** an older gift line without a variant requires an explicit style selection
 
 #### Scenario: The shopper submits repeated gifts or tries a legacy payment route
@@ -415,7 +415,7 @@ The `swan-princess` route SHALL present SWAN QUEEN as a gift with a gallery and 
 #### Scenario: The bag drops below the threshold or the reward is unavailable
 
 - **WHEN** an existing gift loses eligibility, is sold out, or rules cannot be verified
-- **THEN** the bag explains how to continue and retains the affected line for removal
+- **THEN** the bag explains how to continue and excludes the affected gift with a reclaim or retry option
 - **AND** the paid items remain available for checkout after resolving the gift
 
 #### Scenario: Shopify reports a charge for a gift
@@ -501,3 +501,17 @@ The product detail page SHALL present an in-stock estimated delivery notice in t
 
 - **WHEN** a delivery phrase shares a paragraph with other product story copy, or multiple conflicting delivery windows appear without a metafield
 - **THEN** the page keeps those description paragraphs intact and does not fabricate or guess a delivery window
+
+### Requirement: Optional gift recovery in the shopping bag
+
+The cart page and drawer SHALL reconcile the tote and SWAN QUEEN independently. They SHALL remove confirmed invalid gifts from saved lines, totals and checkout and explain how to reclaim them. A temporarily unverifiable selection SHALL be preserved for retry but excluded from checkout with explicit labeling. The storefront SHALL NOT substitute a style, submit a gift alone, weaken any paid line check, or retry checkout automatically. It SHALL check the zero final line amount in the matching currency for each selected gift before redirecting.
+
+#### Scenario: A gift becomes invalid
+- **WHEN** a saved style is missing or conflicting, unavailable in this market, sold out, over the gift cap, or no longer qualifies
+- **THEN** remove just that reward and offer a route to reselect, reclaim or continue shopping
+- **AND** preserve every paid item and other valid gift and show an empty bag when no purchases remain
+
+#### Scenario: A gift lookup temporarily fails or checkout rejects a gift
+- **WHEN** gift lookup or rule verification fails independently of the paid catalog, or a gift fails final checks
+- **THEN** provide an explicit way to proceed without the affected gift and allow a retry
+- **AND** block unavailable, held, mixed-currency or over-limit purchases as before and continue server validation of submitted gifts
