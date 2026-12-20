@@ -16,9 +16,7 @@ export interface RevealOptions {
  * Reveal-on-scroll: adds `.is-in` to the element when it enters the viewport.
  * Progressive enhancement — initial hidden state only applies under `<html class="js">`.
  */
-export function useReveal<T extends HTMLElement = HTMLDivElement>(
-  options: RevealOptions = {},
-) {
+export function useReveal<T extends HTMLElement = HTMLDivElement>(options: RevealOptions = {}) {
   const {
     once = true,
     threshold = 0.15,

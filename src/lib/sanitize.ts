@@ -16,16 +16,56 @@
 
 /** 允许保留的标签。政策正文实测出现:p b br i span table tbody tr td。 */
 const ALLOWED_TAGS = new Set([
-  "p", "br", "hr", "span", "div",
-  "b", "strong", "i", "em", "u", "s", "sub", "sup", "small",
-  "h1", "h2", "h3", "h4", "h5", "h6",
-  "ul", "ol", "li", "dl", "dt", "dd",
-  "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption",
-  "blockquote", "code", "pre", "a",
+  "p",
+  "br",
+  "hr",
+  "span",
+  "div",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "s",
+  "sub",
+  "sup",
+  "small",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+  "caption",
+  "blockquote",
+  "code",
+  "pre",
+  "a",
 ]);
 
 /** 内容整体丢弃(而不是只丢标签)的标签。 */
-const DROP_CONTENT_TAGS = new Set(["script", "style", "noscript", "template", "iframe", "object", "embed"]);
+const DROP_CONTENT_TAGS = new Set([
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "iframe",
+  "object",
+  "embed",
+]);
 
 /** 自闭合标签,不产出结束标签。 */
 const VOID_TAGS = new Set(["br", "hr"]);

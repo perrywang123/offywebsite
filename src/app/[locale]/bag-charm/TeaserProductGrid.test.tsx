@@ -58,7 +58,11 @@ describe("TeaserProductGrid (quick-view popover, no page navigation)", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
     // 浮窗内展示该商品的大图(与卡片缩略图使用同一张图,但是独立渲染的元素)
     const dialogImages = dialog.querySelectorAll("img");
-    expect(Array.from(dialogImages).some((img) => img.getAttribute("src") === "/assets/bag-charm/prod-1.webp")).toBe(true);
+    expect(
+      Array.from(dialogImages).some(
+        (img) => img.getAttribute("src") === "/assets/bag-charm/prod-1.webp",
+      ),
+    ).toBe(true);
   });
 
   it("toggles closed when clicking 点击查看 again on the same product", () => {
@@ -74,9 +78,13 @@ describe("TeaserProductGrid (quick-view popover, no page navigation)", () => {
     render(<TeaserProductGrid items={items} {...texts} />);
     const [first, second] = screen.getAllByRole("button", { name: /点击查看/ });
     fireEvent.click(first!);
-    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-1.webp"]')).toBeTruthy();
+    expect(
+      screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-1.webp"]'),
+    ).toBeTruthy();
     fireEvent.click(second!);
-    expect(screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-2.webp"]')).toBeTruthy();
+    expect(
+      screen.getByRole("dialog").querySelector('img[src="/assets/bag-charm/prod-2.webp"]'),
+    ).toBeTruthy();
   });
 
   it("closes when the Escape key is pressed", () => {

@@ -20,8 +20,20 @@ const session = {
   amountTotal: 12900,
   amountSubtotal: 12900,
   lineItems: [
-    { code: "PCOF1-A3", nameEn: "Offy Tennis Ace", nameZh: "网球甜心 Offy", unitPriceCents: 4500, quantity: 2 },
-    { code: "PCOF1-F0", nameEn: "Offy Bag Charm", nameZh: "时尚包挂 Offy", unitPriceCents: 2200, quantity: 1 },
+    {
+      code: "PCOF1-A3",
+      nameEn: "Offy Tennis Ace",
+      nameZh: "网球甜心 Offy",
+      unitPriceCents: 4500,
+      quantity: 2,
+    },
+    {
+      code: "PCOF1-F0",
+      nameEn: "Offy Bag Charm",
+      nameZh: "时尚包挂 Offy",
+      unitPriceCents: 2200,
+      quantity: 1,
+    },
   ],
 };
 
@@ -62,7 +74,13 @@ describe("finalizeOrder (paypal)", () => {
     amountTotalCents: 9000,
     amountSubtotalCents: 9000,
     lineItems: [
-      { code: "PCOF1-A3", nameEn: "Offy Tennis Ace", nameZh: "网球甜心 Offy", unitPriceCents: 4500, quantity: 2 },
+      {
+        code: "PCOF1-A3",
+        nameEn: "Offy Tennis Ace",
+        nameZh: "网球甜心 Offy",
+        unitPriceCents: 4500,
+        quantity: 2,
+      },
     ],
   };
 

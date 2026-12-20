@@ -10,11 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ sessionId: string }> },
 ) {
   const { sessionId } = await params;
-  const order = getDb()
-    .select()
-    .from(orders)
-    .where(eq(orders.stripeSessionId, sessionId))
-    .get();
+  const order = getDb().select().from(orders).where(eq(orders.stripeSessionId, sessionId)).get();
 
   if (!order) {
     return NextResponse.json({ error: "order_not_found" }, { status: 404 });

@@ -117,7 +117,8 @@ export async function openPage(port) {
 
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
-    const onError = () => reject(new Error("CDP WebSocket 连接失败(连已有 Chrome 时需要 --remote-allow-origins=*)"));
+    const onError = () =>
+      reject(new Error("CDP WebSocket 连接失败(连已有 Chrome 时需要 --remote-allow-origins=*)"));
     ws.addEventListener("open", resolve, { once: true });
     ws.addEventListener("error", onError, { once: true });
     ws.addEventListener(
@@ -134,7 +135,8 @@ export async function openPage(port) {
     if (msg.id && pending.has(msg.id)) {
       const { resolve, reject } = pending.get(msg.id);
       pending.delete(msg.id);
-      if (msg.error) reject(new Error(`${msg.error.message} (${JSON.stringify(msg.error.data ?? {})})`));
+      if (msg.error)
+        reject(new Error(`${msg.error.message} (${JSON.stringify(msg.error.data ?? {})})`));
       else resolve(msg.result);
     }
   });

@@ -3,8 +3,7 @@ import { getDb, type Db } from "../db/client";
 import { newsletterSubscribers } from "../db/schema";
 
 export type SubscribeResult =
-  | { ok: true }
-  | { ok: false; status: 400 | 409; reason: "invalid_email" | "already_subscribed" };
+  { ok: true } | { ok: false; status: 400 | 409; reason: "invalid_email" | "already_subscribed" };
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (

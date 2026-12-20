@@ -67,7 +67,9 @@ describe("ProductCard", () => {
   it("renders a second image for hover cross-fade when provided", () => {
     render(
       <ProductCard
-        product={make({ images: ["https://cdn.shopify.com/p10.png", "https://cdn.shopify.com/p11.png"] })}
+        product={make({
+          images: ["https://cdn.shopify.com/p10.png", "https://cdn.shopify.com/p11.png"],
+        })}
         locale="en"
       />,
     );

@@ -29,7 +29,7 @@ export function LanguageSwitcher() {
     <button
       type="button"
       onClick={toggle}
-      className="inline-flex h-10 items-center rounded-full border border-sand bg-paper px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-ink"
+      className="border-sand bg-paper text-ink-soft hover:border-ink inline-flex h-10 items-center rounded-full border px-3 text-xs font-semibold transition-colors"
     >
       {locale === "zh" ? "EN" : "中文"}
     </button>

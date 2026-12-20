@@ -18,7 +18,7 @@ describe("parseDescriptionHtml", () => {
   it("strips Shopify editor artefacts (comments, spans, sup, ids) from the real payload", () => {
     // 真实 Shopify descriptionHtml 样本(afternoon-muse),含大量 <!----> 与嵌套 span
     const html =
-      '<p><b>A sweet sunny day in a blooming garden.</b></p>\n' +
+      "<p><b>A sweet sunny day in a blooming garden.</b></p>\n" +
       '<p id="p-rc_0ce6faebda64517e-225"><span>Dressed in a pastel floral sundress with a delicate lace headband and a micro faux-pearl crossbody pouch</span>' +
       "<span><!----><!----></span>" +
       '<sup class="superscript"><!----></sup>' +
@@ -43,16 +43,12 @@ describe("parseDescriptionHtml", () => {
 
   it("decodes common HTML entities", () => {
     const html = "<p><b>Tom &amp; Jerry&#39;s &quot;garden&quot;</b></p>";
-    expect(parseDescriptionHtml(html)).toEqual([
-      { text: "Tom & Jerry's \"garden\"", bold: true },
-    ]);
+    expect(parseDescriptionHtml(html)).toEqual([{ text: 'Tom & Jerry\'s "garden"', bold: true }]);
   });
 
   it("collapses whitespace and skips empty paragraphs", () => {
     const html = "<p>  </p><p><b>  Spaced   out   lead  </b></p><p><br></p>";
-    expect(parseDescriptionHtml(html)).toEqual([
-      { text: "Spaced out lead", bold: true },
-    ]);
+    expect(parseDescriptionHtml(html)).toEqual([{ text: "Spaced out lead", bold: true }]);
   });
 
   it("falls back to a single plain block for text without <p> tags", () => {

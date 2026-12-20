@@ -507,11 +507,13 @@ The product detail page SHALL present an in-stock estimated delivery notice in t
 The cart page and drawer SHALL reconcile the tote and SWAN QUEEN independently. They SHALL remove confirmed invalid gifts from saved lines, totals and checkout and explain how to reclaim them. A temporarily unverifiable selection SHALL be preserved for retry but excluded from checkout with explicit labeling. The storefront SHALL NOT substitute a style, submit a gift alone, weaken any paid line check, or retry checkout automatically. It SHALL check the zero final line amount in the matching currency for each selected gift before redirecting.
 
 #### Scenario: A gift becomes invalid
+
 - **WHEN** a saved style is missing or conflicting, unavailable in this market, sold out, over the gift cap, or no longer qualifies
 - **THEN** remove just that reward and offer a route to reselect, reclaim or continue shopping
 - **AND** preserve every paid item and other valid gift and show an empty bag when no purchases remain
 
 #### Scenario: A gift lookup temporarily fails or checkout rejects a gift
+
 - **WHEN** gift lookup or rule verification fails independently of the paid catalog, or a gift fails final checks
 - **THEN** provide an explicit way to proceed without the affected gift and allow a retry
 - **AND** block unavailable, held, mixed-currency or over-limit purchases as before and continue server validation of submitted gifts

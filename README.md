@@ -39,16 +39,16 @@ pnpm dev
 
 ## 常用命令
 
-| 命令                                            | 用途                                                        |
-| ----------------------------------------------- | ----------------------------------------------------------- |
-| `pnpm test` / `test:watch` / `test:coverage`    | Vitest + Testing Library                                    |
-| `pnpm typecheck` / `pnpm lint`                  | 类型和 ESLint                                               |
-| `pnpm format:check` / `pnpm format`             | 格式检查/全仓格式化；后者会改文件                           |
-| `pnpm build`                                    | 生产构建，配置为 standalone                                 |
-| `pnpm db:generate` / `db:migrate` / `db:studio` | SQLite schema 迁移与检查                                    |
-| `pnpm db:seed`                                  | 可选：向订阅表写两条示例邮箱；不是商品同步                  |
+| 命令                                            | 用途                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `pnpm test` / `test:watch` / `test:coverage`    | Vitest + Testing Library                                              |
+| `pnpm typecheck` / `pnpm lint`                  | 类型和 ESLint                                                         |
+| `pnpm format:check` / `pnpm format`             | 格式检查/全仓格式化；后者会改文件                                     |
+| `pnpm build`                                    | 生产构建，配置为 standalone                                           |
+| `pnpm db:generate` / `db:migrate` / `db:studio` | SQLite schema 迁移与检查                                              |
+| `pnpm db:seed`                                  | 可选：向订阅表写两条示例邮箱；不是商品同步                            |
 | `pnpm sync:assets`                              | 将历史素材与清单导出到本地 resources/legacy-export/，不再进入主站镜像 |
-| `pnpm package` / `pnpm deploy`                  | 打包/远程部署；见部署说明                                   |
+| `pnpm package` / `pnpm deploy`                  | 打包/远程部署；见部署说明                                             |
 
 ## 开发纪律
 

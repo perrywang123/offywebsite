@@ -11,7 +11,11 @@ const ip = {
 
 const renderCard = (locale: string, overrides: Partial<typeof ip> = {}) =>
   render(
-    <UpcomingCard ip={{ ...ip, ...overrides }} inDevelopmentLabel="IN DEVELOPMENT" locale={locale} />,
+    <UpcomingCard
+      ip={{ ...ip, ...overrides }}
+      inDevelopmentLabel="IN DEVELOPMENT"
+      locale={locale}
+    />,
   );
 
 describe("UpcomingCard (后续计划.psd: 插画卡 + IN DEVELOPMENT 胶囊 + 名字 + 居中标语)", () => {

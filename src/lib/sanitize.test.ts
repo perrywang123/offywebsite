@@ -7,13 +7,15 @@ describe("sanitizePolicyHtml (政策正文白名单消毒)", () => {
     expect(out).toBe("<p>Hello <b>world</b></p>");
   });
 
-  it("剥掉全部属性(Shopify 政策正文的 class=\"p1\" 来自 PDF 导出,对本站无意义)", () => {
+  it('剥掉全部属性(Shopify 政策正文的 class="p1" 来自 PDF 导出,对本站无意义)', () => {
     expect(sanitizePolicyHtml('<p class="p1" style="color:red">x</p>')).toBe("<p>x</p>");
     expect(sanitizePolicyHtml('<span class="s1">y</span>')).toBe("<span>y</span>");
   });
 
   it("丢弃 script/style 标签及其内容", () => {
-    expect(sanitizePolicyHtml('<p>a</p><script>alert(1)</script><p>b</p>')).toBe("<p>a</p><p>b</p>");
+    expect(sanitizePolicyHtml("<p>a</p><script>alert(1)</script><p>b</p>")).toBe(
+      "<p>a</p><p>b</p>",
+    );
     expect(sanitizePolicyHtml("<style>p{color:red}</style><p>a</p>")).toBe("<p>a</p>");
   });
 
@@ -28,7 +30,9 @@ describe("sanitizePolicyHtml (政策正文白名单消毒)", () => {
 
   it("拦截 javascript: 等危险 href", () => {
     expect(sanitizePolicyHtml('<a href="javascript:alert(1)">x</a>')).toBe("<a>x</a>");
-    expect(sanitizePolicyHtml('<a href="data:text/html;base64,PHNjcmlwdD4=">x</a>')).toBe("<a>x</a>");
+    expect(sanitizePolicyHtml('<a href="data:text/html;base64,PHNjcmlwdD4=">x</a>')).toBe(
+      "<a>x</a>",
+    );
     expect(sanitizePolicyHtml('<a href="mailto:a@b.com">x</a>')).toBe(
       '<a href="mailto:a@b.com" rel="noopener noreferrer" target="_blank">x</a>',
     );
@@ -45,7 +49,9 @@ describe("sanitizePolicyHtml (政策正文白名单消毒)", () => {
 
   it("丢弃未闭合的尖括号与伪装标签,不吞掉后面正文", () => {
     expect(sanitizePolicyHtml("<p>a < b</p>")).toBe("<p>a  b</p>");
-    expect(sanitizePolicyHtml('<p>safe</p><img src=x><p>after</p>')).toBe("<p>safe</p><p>after</p>");
+    expect(sanitizePolicyHtml("<p>safe</p><img src=x><p>after</p>")).toBe(
+      "<p>safe</p><p>after</p>",
+    );
   });
 
   it("空输入返回空串", () => {

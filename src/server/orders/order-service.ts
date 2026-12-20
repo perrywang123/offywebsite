@@ -95,7 +95,9 @@ export function finalizeOrder(
   }
 
   const sessionKey =
-    payment.provider === "paypal" ? checkoutSessions.paypalOrderId : checkoutSessions.stripeSessionId;
+    payment.provider === "paypal"
+      ? checkoutSessions.paypalOrderId
+      : checkoutSessions.stripeSessionId;
   db.update(checkoutSessions)
     .set({
       status: "completed",

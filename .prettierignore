@@ -18,3 +18,19 @@ docs/history/**
 docs/qa-source*.md
 docs/our-story-source.md
 docs/image-inventory.md
+
+# Preserve frozen OpenSpec evidence predating the current formatting baseline.
+# All live specs, proposals, and new archives remain checked.
+openspec/changes/archive/2026-0[89]-*/
+openspec/changes/archive/2026-1[01]-*/
+openspec/changes/archive/2026-12-19-*/
+openspec/changes/archive/2026-12-20-*/
+
+# Historical browser captures, QA exports and local design prototypes.
+docs/qa-final-extract.json
+docs/design/search-visibility-validation/*.json
+docs/design/smooth-galleries/local/*.json
+docs/design/touch-settling/*.json
+docs/design/touch-settling/event-probe.html
+docs/design/pdp-detail-preview/
+docs/design/pdp-purchase-demo/
