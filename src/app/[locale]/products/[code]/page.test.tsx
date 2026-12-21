@@ -1077,6 +1077,32 @@ it.each([
   },
 );
 
+it.each([
+  ["SG", "SGD", "SGD 49.90"],
+  ["MY", "MYR", "MYR 49.90"],
+  ["TH", "THB", "THB 49.90"],
+  ["US", "USD", "$49.90USD"],
+  ["CA", "CAD", "CA$49.90CAD"],
+  ["GB", "GBP", "£49.90GBP"],
+  ["AU", "AUD", "A$49.90AUD"],
+  ["NZ", "AUD", "A$49.90AUD"],
+  ["HK", "HKD", "HK$49.90HKD"],
+  ["GB", "SGD", "SGD 49.90"],
+  [undefined, "USD", "$49.90"],
+] as const)(
+  "labels the title price once for %s with live %s",
+  async (country, currency, expected) => {
+    pdpState.product = { ...CURRENT, currency };
+    const { container } = render(
+      await ProductDetailPage({
+        params: Promise.resolve({ locale: "en", code: CURRENT.code }),
+        searchParams: Promise.resolve({ country }),
+      }),
+    );
+    expect(container.querySelector("h1 + p")?.textContent?.replace(/\s+/g, " ")).toBe(expected);
+  },
+);
+
 it("pairs a single backorder date with the existing badge on merchant landings", async () => {
   pdpState.product = {
     ...CURRENT,

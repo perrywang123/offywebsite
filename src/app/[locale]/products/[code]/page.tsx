@@ -294,6 +294,9 @@ export default async function ProductDetailPage({
     product.isUpcoming && releaseAt
       ? presentScheduledProductCopy(productName, descriptionParagraphs)
       : { name: productName, description: descriptionParagraphs };
+  const headingPrice = product.isUpcoming
+    ? null
+    : formatPrice(product.priceCents, product.currency, locale);
   const seriesHref = liveSeries ? publicPath(locale, `/collections/${liveSeries.slug}`) : null;
   const breadcrumbLd = breadcrumbJsonLd(
     [
@@ -387,10 +390,12 @@ export default async function ProductDetailPage({
               <h1 className="font-display min-w-0 text-3xl font-semibold tracking-tight break-words md:text-4xl">
                 {visibleCopy.name}
               </h1>
-              {!product.isUpcoming && (
+              {headingPrice !== null && (
                 <p className="font-display text-ink text-xl font-medium tabular-nums md:text-2xl">
-                  {formatPrice(product.priceCents, product.currency, locale)}
-                  {offerCountry && <span className="ml-1 text-sm">{product.currency}</span>}
+                  {headingPrice}
+                  {offerCountry && !headingPrice.includes(product.currency) && (
+                    <span className="ml-1 text-sm">{product.currency}</span>
+                  )}
                 </p>
               )}
               {product.purchaseStatus?.kind !== "on-hold" &&
