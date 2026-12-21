@@ -93,10 +93,10 @@ function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
   if ((gtin && !validGtin(gtin)) || mpn.length > 70) return "identifier";
 
   const status = product.purchaseStatus;
-  // A future ship date alone does not imply a first release.
-  const delayed = product.isAvailable && status?.kind === "restocking" ? status : undefined;
-  const date = delayed?.expectedShipDate;
-  if (delayed) {
+  // Coming Soon products cannot be ordered. Only previously released items accept restock orders.
+  const backorder = product.isAvailable && status?.kind === "restocking";
+  const date = backorder ? status.expectedShipDate : undefined;
+  if (backorder) {
     const last = new Date(now);
     last.setUTCFullYear(now.getUTCFullYear() + 1);
     if (!date || date <= now.toISOString().slice(0, 10) || date > last.toISOString().slice(0, 10))
@@ -111,13 +111,7 @@ function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
     description,
     link: link.href,
     image_link: images[0],
-    availability: !product.isAvailable
-      ? "out_of_stock"
-      : delayed?.firstRelease
-        ? "preorder"
-        : delayed
-          ? "backorder"
-          : "in_stock",
+    availability: !product.isAvailable ? "out_of_stock" : backorder ? "backorder" : "in_stock",
     availability_date: date ? date + "T00:00:00Z" : undefined,
     price: `${(product.priceCents / 100).toFixed(2)} ${product.currency}`,
     brand: BRAND_NAME,

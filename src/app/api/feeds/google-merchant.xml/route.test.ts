@@ -245,9 +245,8 @@ it.each(["GB", "SG"])("fails closed on a complete USD fallback for %s", async (c
 });
 
 it.each(["preorder", "Pre-order"])(
-  "uses a dated preorder for an explicitly orderable first release (%s)",
+  "treats unrecognized %s like an ordinary offer even with a future ship date",
   async (status) => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
     const order = {
       productStatus: metafield(status),
       expectedShipDate: metafield("2027-01-07", "date"),
@@ -257,12 +256,11 @@ it.each(["preorder", "Pre-order"])(
         item(1, order),
         item(2, { ...order, expectedShipDate: null }),
         item(3, { ...order, comingSoon: metafield("true", "boolean") }),
-        item(4, { ...order, expectedShipDate: metafield("2025-10-07", "date") }),
       ]),
     );
     const body = await (await get()).text();
-    expect(body.match(/<item>/g)).toHaveLength(1);
-    expect(body).toContain("<g:availability>preorder</g:availability>");
-    expect(body).toContain("<g:availability_date>2027-01-07T00:00:00Z</g:availability_date>");
+    expect(body.match(/<item>/g)).toHaveLength(2);
+    expect(body.match(/<g:availability>in_stock/g)).toHaveLength(2);
+    expect(body).not.toContain("availability_date");
   },
 );

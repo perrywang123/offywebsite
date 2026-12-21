@@ -19,15 +19,12 @@ export function readPurchaseStatus({
   if (productStatus?.type !== "single_line_text_field") return;
   const status = productStatus.value.trim().toLowerCase().replace(/\s+/g, " ");
   if (status === "on hold" || status === "on-hold") return { kind: "on-hold" };
-  const firstRelease = status === "preorder" || status === "pre-order";
-  if (!firstRelease && status !== "restocking" && status !== "redstocking") return;
+  if (status !== "restocking" && status !== "redstocking") return;
 
   const date = expectedShipDateSchema.safeParse(
     expectedShipDate?.type === "date" ? expectedShipDate.value : undefined,
   );
-  return {
-    kind: "restocking",
-    ...(firstRelease ? { firstRelease: true as const } : {}),
-    ...(date.success ? { expectedShipDate: date.data } : {}),
-  };
+  return date.success
+    ? { kind: "restocking", expectedShipDate: date.data }
+    : { kind: "restocking" };
 }

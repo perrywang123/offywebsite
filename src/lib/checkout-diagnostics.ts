@@ -4,7 +4,12 @@ export interface CheckoutItemInput {
   quantity: number;
 }
 export type CheckoutDiagnosticEvent = {
-  type: "catalog_checked" | "shopify_request" | "shopify_response" | "shopify_transport_failed";
+  type:
+    | "catalog_checked"
+    | "shopify_request"
+    | "shopify_response"
+    | "shopify_transport_failed"
+    | "shopify_market_mismatch";
   data: unknown;
 };
 export type CheckoutObserver = (event: CheckoutDiagnosticEvent) => void;

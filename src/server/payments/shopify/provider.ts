@@ -229,7 +229,7 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         ));
     try {
       const cart = await createCart(lines);
-      // Preserve the raw cart for diagnostics, but never redirect to a conflicting core market.
+      // Market differences are diagnostic only. Always run the existing gift checks.
       const destination = country ?? marketCountry();
       const expectedCurrency = merchantCurrency(destination);
       const returnedCountry = cart.buyerIdentity?.countryCode;
@@ -238,8 +238,17 @@ export class ShopifyPaymentProvider implements PaymentProvider {
         expectedCurrency &&
         ((returnedCountry && returnedCountry !== destination) ||
           (returnedCurrency && returnedCurrency !== expectedCurrency))
-      )
-        return { ok: false, status: 502, error: "shopify_error" };
+      ) {
+        observeCheckout(input.diagnostics, {
+          type: "shopify_market_mismatch",
+          data: {
+            expectedCountry: destination,
+            expectedCurrency,
+            returnedCountry,
+            returnedCurrency,
+          },
+        });
+      }
       if (selectedGifts.size) {
         if (!cart.lines || cart.lines.pageInfo?.hasNextPage !== false)
           throw new Error("gift_cart_lines_unavailable");

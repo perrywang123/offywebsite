@@ -236,14 +236,17 @@ describe("SWAN QUEEN reward checkout", () => {
     {
       activeRule = rule,
       rewardTotal = "0.00",
+      cartCurrency = "USD",
     }: {
       activeRule?: typeof rule | null;
       rewardTotal?: string;
+      cartCurrency?: string;
     } = {},
   ) {
     const createCart = vi.fn(async (lines: { merchandiseId: string; quantity: number }[]) => ({
       id: "gid://shopify/Cart/test",
       checkoutUrl: "https://example.com/checkout",
+      cost: { totalAmount: { currencyCode: cartCurrency } },
       lines: {
         nodes: lines.map(({ merchandiseId, quantity }) => ({
           merchandise: { id: merchandiseId },
@@ -301,6 +304,11 @@ describe("SWAN QUEEN reward checkout", () => {
     const inactive = await checkout([paid, reward], { activeRule: null });
     expect(inactive.result).toMatchObject({ ok: false, error: "gift_rules_unavailable" });
     expect(inactive.createCart).not.toHaveBeenCalled();
+  });
+
+  it("still rejects a charged gift when the cart currency also conflicts", async () => {
+    const charged = await checkout([paid, reward], { rewardTotal: "99.00", cartCurrency: "GBP" });
+    expect(charged.result).toMatchObject({ ok: false, error: "gift_not_free" });
   });
 
   it("opens checkout for one verified SWAN QUEEN only when Shopify returns a free line", async () => {

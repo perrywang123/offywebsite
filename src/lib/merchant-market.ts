@@ -7,7 +7,7 @@ export function merchantCountry(value: unknown): MerchantCountry | undefined {
   return MERCHANT_COUNTRIES.find((cc) => cc === country);
 }
 
-/** Reject silent fallback pricing in the primary feed markets. Others use live localization. */
+/** Expected currencies for feed validation and non-blocking cart diagnostics only. */
 export function merchantCurrency(country: string): string | undefined {
   switch (country) {
     case "US":

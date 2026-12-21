@@ -33,8 +33,10 @@ Each item SHALL use a stable numeric variant ID, XML-safe cleaned English title 
 
 - **WHEN** an ordinary item is in stock or unavailable
 - **THEN** use in_stock or out_of_stock respectively without availability_date
-- **WHEN** an unreleased product accepts preorders or an existing product accepts restock orders
-- **THEN** distinguish preorder and backorder and require an ISO availability_date matching the expected ship date within the next year or omit the item
+- **WHEN** a purchasable product is marked restocking or redstocking
+- **THEN** use backorder with a valid future availability_date within a year or omit that delayed offer
+- **WHEN** the only status is preorder or pre-order
+- **THEN** apply normal availability without identifying a first release in the storefront, feed or structured data
 
 ### Requirement: Market-specific offer safeguards
 
@@ -49,13 +51,3 @@ Merchant feeds SHALL require USD for US, GBP for GB and SGD for SG. The other su
 
 - **WHEN** the product status is on-hold
 - **THEN** exclude it from the feed and apply existing on-hold purchase restrictions
-
-### Requirement: Separate first releases and replenishment
-
-The storefront SHALL identify purchasable first releases only from explicit Shopify product_status preorder or pre-order values. The existing Pre-order display and estimated ship date SHALL be reused without a replenishment claim. Already released restocking items SHALL stay backorders. Never infer a first release from a future date alone.
-
-#### Scenario: A dated first release accepts orders
-
-- **WHEN** a purchasable first release is explicitly marked as a preorder with a valid future ship date within a year
-- **THEN** use preorder with availability_date in the feed and PreOrder with availabilityStarts in structured data
-- **AND** still exclude Coming Soon items and offers without a valid date from the feed

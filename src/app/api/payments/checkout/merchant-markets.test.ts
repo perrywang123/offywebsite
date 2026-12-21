@@ -5,8 +5,9 @@ import { MARKET_COOKIE, serializeMarketCookie } from "@/lib/market";
 import { getLiveProductByCode } from "@/server/catalog/live";
 import { POST } from "./route";
 
+const observe = vi.hoisted(() => vi.fn());
 vi.mock("@/server/checkout-diagnostics/runtime", () => ({
-  startCheckoutRecording: () => undefined,
+  startCheckoutRecording: () => ({ observe, finish: vi.fn() }),
 }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
@@ -27,8 +28,8 @@ async function checkout(
   country: string,
   currency: string,
   intent: "cart" | "buy-now",
-  returnedCountry = country,
-  returnedCurrency = currency,
+  returnedCountry: string | null = country,
+  returnedCurrency: string | null = currency,
 ) {
   const quantity = intent === "cart" ? 2 : 1;
   const code = "mint-breeze";
@@ -106,11 +107,60 @@ it.each([
   },
 );
 
+const conflicts = () =>
+  observe.mock.calls.map(([event]) => event).filter((e) => e.type === "shopify_market_mismatch");
+
 it.each([
-  ["US", "GBP"],
-  ["GB", "USD"],
-])("does not redirect on a conflicting cart response (%s, %s)", async (country, currency) => {
-  const res = await checkout("GB", "GBP", "buy-now", country, currency);
-  expect(res.status).toBe(502);
-  expect(await res.json()).not.toHaveProperty("redirect");
+  ["GB", "GBP", "US", "GBP"],
+  ["US", "USD", "US", "GBP"],
+  ["SG", "SGD", "GB", "USD"],
+])(
+  "records a %s mismatch without withholding either checkout URL",
+  async (country, currency, returnedCountry, returnedCurrency) => {
+    for (const intent of ["cart", "buy-now"] as const) {
+      observe.mockClear();
+      const res = await checkout(country, currency, intent, returnedCountry, returnedCurrency);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ redirect: { url: checkoutUrl } });
+      expect(conflicts()).toEqual([
+        {
+          type: "shopify_market_mismatch",
+          data: {
+            expectedCountry: country,
+            expectedCurrency: currency,
+            returnedCountry,
+            returnedCurrency,
+          },
+        },
+      ]);
+    }
+  },
+);
+
+it.each([
+  ["GB", "GBP", "GB", "GBP"],
+  ["GB", "GBP", null, null],
+  ["HK", "HKD", "US", "USD"],
+])(
+  "does not flag missing, matching or unmonitored responses for %s",
+  async (country, currency, cc, cur) => {
+    expect((await checkout(country, currency, "cart", cc, cur)).status).toBe(200);
+    expect(conflicts()).toEqual([]);
+  },
+);
+
+it("a diagnostic failure cannot block a valid cart", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  observe.mockImplementation((event) => {
+    if (event.type === "shopify_market_mismatch") throw Error("diagnostic failed");
+  });
+  try {
+    const res = await checkout("GB", "GBP", "cart", "GB", "USD");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ redirect: { url: checkoutUrl } });
+    expect(warning).toHaveBeenCalledWith("checkout_diagnostic_write_failed");
+  } finally {
+    observe.mockReset();
+    warning.mockRestore();
+  }
 });

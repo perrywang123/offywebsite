@@ -1,3 +1,4 @@
+import { pendingProductHandleAliases } from "@/lib/catalog/brand";
 import { deliveryForDestination } from "@/lib/shipping-guidance";
 import { publishedOrder } from "@/server/series-navigation/product-order";
 import { arrangeSeries } from "@/lib/catalog/series-product-order";
@@ -28,7 +29,7 @@ import { presentScheduledProductCopy } from "@/lib/catalog/launch-copy";
 import { extractEstimatedDelivery } from "@/lib/catalog/product-delivery";
 import { extractProductStyling } from "@/lib/catalog/product-styling";
 import { env } from "@/lib/env";
-import { merchantCountry, merchantCurrency } from "@/lib/merchant-market";
+import { merchantCountry } from "@/lib/merchant-market";
 import { pickCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/pricing";
 import { ProductDeliveryNotice } from "@/components/product/ProductDeliveryNotice";
@@ -58,17 +59,20 @@ type ProductQuery = {
   country?: string | string[];
 };
 
+function productRedirectPath(locale: string, target: string, params?: ProductQuery) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) for (const part of [value].flat()) query.append(key, part);
+  }
+  return publicPath(locale, `/products/${target}`) + (query.size ? "?" + query.toString() : "");
+}
+
 async function productMarket(code: string, params?: Promise<ProductQuery>) {
   const offerCountry =
     code === TOTE_GIFT_CODE || code === SWAN_QUEEN_GIFT_CODE
       ? undefined
       : merchantCountry((await params)?.country);
-  const country = offerCountry ?? pickCountry(await headers());
-  const result = await catalogResult(getLiveProductByCode(code, country));
-  const expected = offerCountry && merchantCurrency(offerCountry);
-  if (expected && result.status === "ready" && result.data && result.data.currency !== expected)
-    return { country, offerCountry, result: { status: "unavailable" as const } };
-  return { country, offerCountry, result };
+  return { offerCountry, country: offerCountry ?? pickCountry(await headers()) };
 }
 
 export async function generateMetadata({
@@ -79,7 +83,8 @@ export async function generateMetadata({
   params: Promise<{ locale: string; code: string }>;
 }): Promise<import("next").Metadata> {
   const { locale, code } = await params;
-  const { result } = await productMarket(code, searchParams);
+  const { country } = await productMarket(code, searchParams);
+  const result = await catalogResult(getLiveProductByCode(code, country));
   if (result.status === "unavailable")
     return {
       title: "A moment with OFFY",
@@ -118,18 +123,11 @@ export default async function ProductDetailPage({
   // 用 publicPath 而不是拼 `/${locale}`:英文站无前缀,直跳 `/products/x`,
   // 少一跳 next-intl 的前缀收敛。
   const alias = getProductHandleAlias(code);
-  if (alias) {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries((await searchParams) ?? {})) {
-      if (value !== undefined) for (const part of [value].flat()) query.append(key, part);
-    }
-    permanentRedirect(
-      publicPath(locale, `/products/${alias}`) + (query.size ? "?" + query.toString() : ""),
-    );
-  }
+  if (alias) permanentRedirect(productRedirectPath(locale, alias, await searchParams));
   // 实时拉取:标题/图片/价格/描述/库存/结算变体 ID 均为 Shopify 当前真实值,
 
-  const { country, offerCountry, result } = await productMarket(code, searchParams);
+  const { country, offerCountry } = await productMarket(code, searchParams);
+  const result = await catalogResult(getLiveProductByCode(code, country));
   if (result.status === "unavailable")
     return (
       <div className="container-site section-y">
@@ -137,7 +135,19 @@ export default async function ProductDetailPage({
       </div>
     );
   const product = result.data;
-  if (!product) notFound();
+  if (!product) {
+    const pending = pendingProductHandleAliases.get(code.toLowerCase());
+    if (!pending) notFound();
+    const target = await catalogResult(getLiveProductByCode(pending.target, country));
+    if (target.status === "unavailable")
+      return (
+        <div className="container-site section-y">
+          <CommerceUnavailable scene="product" heading="h1" />
+        </div>
+      );
+    if (target.data?.shopifyProductId !== pending.productId) notFound();
+    permanentRedirect(productRedirectPath(locale, pending.target, await searchParams));
+  }
   if (product.code === TOTE_GIFT_CODE && !product.isUpcoming) {
     if (!product.toteGift)
       return (
