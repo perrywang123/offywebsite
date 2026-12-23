@@ -1,3 +1,5 @@
+import { loadAbout, saveAbout } from "@/server/about-content/store";
+import { aboutImageResponse, storeAboutImage } from "@/server/about-content/media";
 import { publishOrder } from "@/server/series-navigation/product-order";
 import { readSeriesCatalog } from "@/server/series-navigation/preview";
 import { publishSeries } from "@/server/series-navigation/store";
@@ -93,6 +95,11 @@ export async function GET(request: Request, context: Context) {
       return json(await readSeriesCatalog(db, new URL(request.url).searchParams.get("market")));
     if (path[0] === "product-priority" && path.length === 1)
       return json(await readPriorityCatalog(db, new URL(request.url).searchParams.get("market")));
+    if (path[0] === "about") {
+      if (path.length === 1) return json(loadAbout(db));
+      if (path.length === 3 && path[1] === "media") return aboutImageResponse(db, path[2], true);
+      return json({ error: "not_found" }, 404);
+    }
     if (path[0] === "home-config") {
       if (path.length === 1) return json(loadHomeContent(db));
       if (path.length === 3 && path[1] === "media") return homeImageResponse(db, path[2], true);
@@ -168,6 +175,12 @@ export async function POST(request: Request, context: Context) {
       return json(await publishSeries(db, await request.json(), admin.id));
     if (path[0] === "product-priority" && path.length === 1)
       return json(await publishPriority(db, await request.json(), admin.id));
+    if (path[0] === "about") {
+      if (path.length === 2 && path[1] === "media") return json(await storeAboutImage(db, request));
+      if (path.length === 2 && (path[1] === "draft" || path[1] === "publish"))
+        return json(saveAbout(db, await request.json(), path[1], admin.id));
+      return json({ error: "not_found" }, 404);
+    }
     if (path[0] === "home-config") {
       if (path.length === 1)
         return json(await publishHomeContent(db, await request.json(), admin.id));

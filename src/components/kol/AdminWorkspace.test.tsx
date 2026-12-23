@@ -58,3 +58,9 @@ it("hosts product detail config in the same guarded console", async () => {
   render(<AdminWorkspace>{child}</AdminWorkspace>);
   expect(screen.getByRole("heading", { name: "product-detail" })).toBeInTheDocument();
 });
+it("hosts About Us in the guarded workspace", async () => {
+  route.pathname = "/admin/about";
+  const child = await AdminPage({ params: Promise.resolve({ section: ["about"] }) });
+  render(<AdminWorkspace>{child}</AdminWorkspace>);
+  expect(screen.getByRole("heading", { name: "about" })).toBeInTheDocument();
+});

@@ -16,6 +16,7 @@ export default async function AdminPage({ params }: { params: Promise<{ section?
       "product-priority",
       "series",
       "product-detail",
+      "about",
     ].includes(view)
   )
     notFound();

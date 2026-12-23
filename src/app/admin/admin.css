@@ -3351,3 +3351,25 @@ pre {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.admin-main.about-admin-main {
+  max-width: none;
+  padding: 0;
+}
+@media (min-width: 901px) {
+  .sidebar {
+    overflow-y: auto;
+  }
+}
+@media (max-width: 900px) {
+  .admin-shell:has(> .about-admin-main) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(460px, 1fr);
+    height: 100dvh;
+    min-height: 0;
+  }
+  .admin-main.about-admin-main {
+    min-height: 0;
+  }
+}

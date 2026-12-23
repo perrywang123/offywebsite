@@ -1,6 +1,7 @@
+import { publicPath } from "@/i18n/routing";
+import { publishedAbout } from "@/server/about-content/store";
 import type { Metadata } from "next";
 import { pageMetadata, searchCopy } from "@/lib/seo/metadata";
-import { publicPath } from "@/i18n/routing";
 import { AboutLanding } from "@/components/about/AboutStory";
 
 export async function generateMetadata({
@@ -28,5 +29,12 @@ export async function generateMetadata({
 
 export default async function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return <AboutLanding storyHref={publicPath(locale, "/our-story")} />;
+  const content = publishedAbout();
+  const target = content.links.target;
+  return (
+    <AboutLanding
+      content={content}
+      storyHref={target.startsWith("/") ? publicPath(locale, target) : target}
+    />
+  );
 }

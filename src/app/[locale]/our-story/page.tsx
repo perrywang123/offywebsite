@@ -1,3 +1,4 @@
+import { publishedAbout } from "@/server/about-content/store";
 import type { Metadata } from "next";
 import { pageMetadata, searchCopy } from "@/lib/seo/metadata";
 import { publicPath } from "@/i18n/routing";
@@ -28,5 +29,5 @@ export async function generateMetadata({
 
 export default async function StoryPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  return <OffyStory aboutHref={publicPath(locale, "/about")} />;
+  return <OffyStory content={publishedAbout()} aboutHref={publicPath(locale, "/about")} />;
 }

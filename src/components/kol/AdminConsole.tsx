@@ -12,6 +12,8 @@ import { SeriesEditor } from "./SeriesEditor";
 import { ProductPriorityEditor } from "./ProductPriorityEditor";
 import { HomeContentEditor } from "./HomeContentEditor";
 import { ProductDetailEditor } from "./ProductDetailEditor";
+import dynamic from "next/dynamic";
+const AboutEditor = dynamic(() => import("./AboutEditor").then((m) => m.AboutEditor));
 export type View =
   | "collabs"
   | "partners"
@@ -23,7 +25,8 @@ export type View =
   | "home-config"
   | "product-priority"
   | "series"
-  | "product-detail";
+  | "product-detail"
+  | "about";
 type ConfirmationAction = { kind: string; id: string; title: string };
 type Filters = {
   query: string;
@@ -52,6 +55,7 @@ const nav = [
   ["product-priority", "08", "商品排序"],
   ["series", "09", "系列管理"],
   ["product-detail", "10", "详情页配置"],
+  ["about", "11", "About Us 配置"],
 ] as const;
 const labels: Record<string, string> = {
   active: "合作中",
@@ -115,6 +119,10 @@ const errorLabels: Record<string, string> = {
   homepage_image_missing: "图片读取失败，请重新上传。",
   homepage_image_invalid: "无法处理这张图片，请选择 JPG、PNG、WebP 或 AVIF。",
   homepage_image_too_large: "图片过大，请缩小后重试。",
+  about_changed: "另一窗口已保存更新，请先复制未保存的内容，再刷新页面。",
+  about_image_missing: "图片信息不一致，请重新上传。",
+  about_image_invalid: "请选择有效的 JPG、PNG 或 WebP 静态图片。",
+  about_image_too_large: "图片过大，单张请控制在 10 MB 以内。",
   product_detail_changed: "另一窗口已发布新的详情页配置，请重新读取后再修改。",
   product_detail_image_missing: "规格图读取失败，请重新上传。",
   product_detail_image_invalid: "无法处理这张图片，请选择 JPG、PNG、WebP 或 AVIF。",
@@ -452,15 +460,22 @@ export function AdminConsole({ view }: { view: View }) {
     );
   const name = (id: string | null) => data.partners.find((p) => p.id === id)?.name ?? "—";
   const title = nav.find((n) => n[0] === view)!;
+  const isAbout = view === "about";
   const isHomeConfig = view === "home-config";
   const isProductDetail = view === "product-detail";
   const isSeries = view === "series";
   const isPriority = view === "product-priority";
   const showCollabs =
     data.accountingMode === "collabs" &&
-    !["checkouts", "meta", "home-config", "product-priority", "series", "product-detail"].includes(
-      view,
-    );
+    ![
+      "checkouts",
+      "meta",
+      "home-config",
+      "product-priority",
+      "series",
+      "product-detail",
+      "about",
+    ].includes(view);
   const partners = data.partners.filter(
     (p) =>
       !query ||
@@ -539,6 +554,7 @@ export function AdminConsole({ view }: { view: View }) {
                     "product-priority",
                     "series",
                     "product-detail",
+                    "about",
                   ].includes(key)
                 : key !== "collabs",
             )
@@ -563,8 +579,8 @@ export function AdminConsole({ view }: { view: View }) {
           <button onClick={() => void operate("logout", {}, "已退出")}>退出登录 ↗</button>
         </div>
       </aside>
-      <main className="admin-main">
-        {!isSeries && !isPriority && (
+      <main className={isAbout ? "admin-main about-admin-main" : "admin-main"}>
+        {!isSeries && !isPriority && !isAbout && (
           <header className="page-heading">
             <div>
               {!isHomeConfig && !isProductDetail && (
@@ -649,6 +665,7 @@ export function AdminConsole({ view }: { view: View }) {
           !isPriority &&
           !isHomeConfig &&
           !isProductDetail &&
+          !isAbout &&
           data.health.shopifyAdminConfigured === false && (
             <p className="message" role="status">
               未配置 Shopify Admin{" "}
@@ -668,6 +685,14 @@ export function AdminConsole({ view }: { view: View }) {
             siteUrl={data.siteUrl}
             request={api}
             onSessionExpired={expireSession}
+          />
+        )}
+        {isAbout && (
+          <AboutEditor
+            siteUrl={data.siteUrl}
+            request={api}
+            onSessionExpired={expireSession}
+            onLogout={() => void operate("logout", {}, "已退出")}
           />
         )}
         {isProductDetail && (
@@ -697,6 +722,7 @@ export function AdminConsole({ view }: { view: View }) {
           view !== "meta" &&
           !isHomeConfig &&
           !isProductDetail &&
+          !isAbout &&
           !isPriority &&
           view !== "collabs" &&
           data.accountingMode !== "collabs" && (
@@ -1358,7 +1384,7 @@ export function AdminConsole({ view }: { view: View }) {
             </div>
           </>
         )}
-        {!isSeries && !isPriority && (
+        {!isSeries && !isPriority && !isAbout && (
           <footer className="admin-footer">
             <span>OFFY / 合作账簿</span>
             <span>

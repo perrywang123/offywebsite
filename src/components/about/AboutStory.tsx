@@ -1,29 +1,66 @@
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
-import { aboutStory, collectionLooks, storyArtwork } from "@/lib/content/about-story";
+import type { AboutContent, AboutImage } from "@/lib/content/about-config";
 import styles from "./AboutStory.module.css";
 
-type ArtName = keyof typeof storyArtwork;
+type Preview = { src: (url: string) => string; go: (href: string) => void };
+type PageProps = { content: AboutContent; preview?: Preview };
+function StoryLink({
+  href,
+  preview,
+  children,
+  className,
+}: {
+  href: string;
+  preview?: Preview;
+  children: React.ReactNode;
+  className: string;
+}) {
+  if (preview)
+    return (
+      <a
+        href="#"
+        onClick={(e) => {
+          e.preventDefault();
+          preview.go(href);
+        }}
+        className={className}
+      >
+        {children}
+      </a>
+    );
+  if (href.startsWith("https://"))
+    return (
+      <a href={href} className={className}>
+        {children}
+      </a>
+    );
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
 function Artwork({
-  name,
-  alt,
+  art,
+  preview,
   className,
   sizes = "(max-width: 767px) calc(100vw - 40px), 560px",
   priority = false,
 }: {
-  name: ArtName;
-  alt: string;
+  art: AboutImage;
+  preview?: Preview;
   className?: string;
   sizes?: string;
   priority?: boolean;
 }) {
-  const art = storyArtwork[name];
   return (
     <Image
-      src={art.file}
+      src={preview ? preview.src(art.src) : art.src}
+      unoptimized={!!preview}
       width={art.width}
       height={art.height}
-      alt={alt}
+      alt={art.alt}
       className={className}
       sizes={sizes}
       priority={priority}
@@ -31,8 +68,8 @@ function Artwork({
   );
 }
 
-export function AboutLanding({ storyHref }: { storyHref: string }) {
-  const copy = aboutStory.about;
+export function AboutLanding({ content, preview, storyHref }: PageProps & { storyHref?: string }) {
+  const { about: copy, art, show, links } = content;
   return (
     <div className={styles.page} data-about-landing>
       <section className={`container-site ${styles.aboutWrap}`} aria-labelledby="about-title">
@@ -40,31 +77,35 @@ export function AboutLanding({ storyHref }: { storyHref: string }) {
           {copy.title}
         </h1>
         <div className={styles.manifesto}>
-          {copy.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+          {copy.paragraphs.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
           ))}
         </div>
-        <div className={styles.aboutPair}>
-          <div className={styles.characterFrame}>
+        {show.pair && (
+          <div className={styles.aboutPair} id="pair">
+            <div className={styles.characterFrame}>
+              <Artwork
+                art={art["offy-illustration-pair"]}
+                preview={preview}
+                className={styles.character}
+                sizes="(max-width: 767px) 44vw, 500px"
+                priority
+              />
+            </div>
             <Artwork
-              name="offy-illustration-pair"
-              alt="OFFY illustrated with curly hair and little wings"
-              className={styles.character}
+              art={art["gia-about"]}
+              preview={preview}
+              className={styles.aboutPortrait}
               sizes="(max-width: 767px) 44vw, 500px"
               priority
             />
           </div>
-          <Artwork
-            name="gia-about"
-            alt="Gia, the creator of OFFY"
-            className={styles.aboutPortrait}
-            sizes="(max-width: 767px) 44vw, 500px"
-            priority
-          />
-        </div>
-        <Link href={storyHref} className={styles.storyCta}>
-          {copy.cta}
-        </Link>
+        )}
+        {show.cta && (
+          <StoryLink preview={preview} href={storyHref ?? links.target} className={styles.storyCta}>
+            {copy.cta}
+          </StoryLink>
+        )}
       </section>
     </div>
   );
@@ -73,150 +114,167 @@ export function AboutLanding({ storyHref }: { storyHref: string }) {
 function Paragraphs({ items }: { items: readonly string[] }) {
   return (
     <>
-      {items.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
+      {items.map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
       ))}
     </>
   );
 }
 
-function BackToAbout({ href }: { href: string }) {
-  return (
-    <Link href={href} className={styles.backLink}>
-      <span aria-hidden="true">←</span>Back to About
-    </Link>
+export function OffyStory({
+  content,
+  preview,
+  aboutHref = "/about",
+}: PageProps & { aboutHref?: string }) {
+  const { story: copy, art, show, links } = content;
+  const back = (
+    <StoryLink href={aboutHref} preview={preview} className={styles.backLink}>
+      <span aria-hidden="true">←</span>
+      {links.back}
+    </StoryLink>
   );
-}
-
-export function OffyStory({ aboutHref }: { aboutHref: string }) {
-  const copy = aboutStory.story;
   return (
     <div className={styles.page} data-offy-story>
       <h1 className="sr-only">{copy.title}</h1>
-      <Artwork name="story-banner" alt="" className={styles.banner} sizes="100vw" priority />
+      {show.banner && (
+        <Artwork
+          art={art["story-banner"]}
+          preview={preview}
+          className={styles.banner}
+          sizes="100vw"
+          priority
+        />
+      )}
       <article className={`container-site ${styles.storyWrap}`}>
-        <div className={styles.topReturn}>
-          <BackToAbout href={aboutHref} />
-        </div>
-        <section className={styles.chapter} aria-labelledby="the-creator">
-          <h2 id="the-creator" className={styles.chapterTitle}>
-            {copy.creatorTitle}
-          </h2>
-          <h3 className={styles.creatorLabel}>{copy.creatorLabel}</h3>
-          <p className={styles.creatorIntro}>{copy.creatorIntro}</p>
-          <div className={styles.creatorGrid}>
-            <Artwork
-              name="gia-story"
-              alt="Gia, the creator of OFFY, on a city street"
-              className={styles.creatorPortrait}
-              sizes="(max-width: 899px) 340px, 450px"
-            />
-            <div className={styles.prose}>
-              <Paragraphs items={copy.creatorParagraphs} />
+        <div className={styles.topReturn}>{back}</div>
+        {show.creator && (
+          <section className={styles.chapter} aria-labelledby="the-creator">
+            <h2 id="the-creator" className={styles.chapterTitle}>
+              {copy.creatorTitle}
+            </h2>
+            <h3 className={styles.creatorLabel}>{copy.creatorLabel}</h3>
+            <p className={styles.creatorIntro}>{copy.creatorIntro}</p>
+            <div className={styles.creatorGrid}>
+              <Artwork
+                art={art["gia-story"]}
+                preview={preview}
+                className={styles.creatorPortrait}
+                sizes="(max-width: 899px) 340px, 450px"
+              />
+              <div className={styles.prose}>
+                <Paragraphs items={copy.creatorParagraphs} />
+              </div>
             </div>
-          </div>
-          <blockquote className={`${styles.quote} ${styles.prose}`}>
-            <p className={styles.quoteLabel}>{copy.quoteLabel}</p>
-            <Paragraphs items={copy.quoteParagraphs} />
-          </blockquote>
-        </section>
+            {show.quote && (
+              <blockquote id="quote" className={`${styles.quote} ${styles.prose}`}>
+                <p className={styles.quoteLabel}>{copy.quoteLabel}</p>
+                <Paragraphs items={copy.quoteParagraphs} />
+              </blockquote>
+            )}
+          </section>
+        )}
 
-        <section className={styles.chapter} aria-labelledby="offys-world">
-          <h2 id="offys-world" className={styles.chapterTitle}>
-            {copy.worldTitle}
-          </h2>
-          <p className={styles.chapterSubtitle}>{copy.worldSubtitle}</p>
-          <Artwork
-            name="offy-expressions"
-            alt="Two early sketches of OFFY with sleepy and tearful expressions"
-            className={styles.expressions}
-            sizes="(max-width: 767px) calc(100vw - 40px), 800px"
-          />
-          <div className={styles.prose}>
-            <Paragraphs items={copy.originParagraphs} />
-            <p className={styles.originClosing}>{copy.originClosing}</p>
-            <h3 className={styles.subheading}>{copy.islandTitle}</h3>
-            <Paragraphs items={copy.islandParagraphs} />
-          </div>
-          <div className={styles.sketchGrid}>
-            {(["sketch-1", "sketch-2", "sketch-3", "sketch-4"] as const).map((name, index) => (
-              <figure key={name} data-story-sketch>
-                <Artwork
-                  name={name}
-                  alt={
-                    [
-                      "Early OFFY character studies, expressions and outfit sketches",
-                      "Pencil studies of OFFY with wings and different expressions",
-                      "OFFY character concept collage with hand-drawn notes",
-                      "Curly-haired OFFY expression and character studies",
-                    ][index]
-                  }
-                />
-              </figure>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.chapter} aria-labelledby="gias-own-words">
-          <h2 id="gias-own-words" className={styles.chapterTitle}>
-            {copy.reflectionTitle}
-          </h2>
-          <p className={styles.reflectionLabel}>{copy.reflectionLabel}</p>
-          <div className={styles.prose}>
-            {copy.reflections.map((reflection) => (
-              <section key={reflection.title} className={styles.reflection}>
-                <h3 className={styles.subheading}>{reflection.title}</h3>
-                <Paragraphs items={reflection.paragraphs} />
-              </section>
-            ))}
-          </div>
-        </section>
-
-        <section
-          className={`${styles.chapter} ${styles.collection}`}
-          aria-labelledby="offy-collection"
-        >
-          <h2 id="offy-collection" className={styles.collectionHeading}>
-            <Artwork name="collection-mark" alt="" />
-            <span>{copy.collectionTitle}</span>
-          </h2>
-          <p className={styles.copyright}>{copy.copyright}</p>
-          <p className={styles.rights}>{copy.rights}</p>
-          <div className={styles.collectionGrid}>
+        {show.world && (
+          <section className={styles.chapter} aria-labelledby="offys-world">
+            <h2 id="offys-world" className={styles.chapterTitle}>
+              {copy.worldTitle}
+            </h2>
+            <p className={styles.chapterSubtitle}>{copy.worldSubtitle}</p>
             <Artwork
-              name="offy-prototype"
-              alt="The original OFFY character with curly hair and glasses"
-              className={styles.prototype}
-              sizes="(max-width: 767px) 240px, 360px"
+              art={art["offy-expressions"]}
+              preview={preview}
+              className={styles.expressions}
+              sizes="(max-width: 767px) calc(100vw - 40px), 800px"
             />
-            <div>
-              <ul className={styles.looks} aria-label="Original OFFY character designs">
-                {collectionLooks.map((look, index) => (
-                  <li key={look.file} data-collection-look>
-                    <Image
-                      src={look.file}
-                      width={look.width}
-                      height={look.height}
-                      alt={`OFFY character design ${index + 1}`}
-                      sizes="(max-width: 767px) 30vw, (max-width: 1023px) 20vw, 110px"
-                    />
-                  </li>
+            <div className={styles.prose} id="origin">
+              <Paragraphs items={copy.originParagraphs} />
+              <p id="closing" className={styles.originClosing}>
+                {copy.originClosing}
+              </p>
+              <h3 id="island" className={styles.subheading}>
+                {copy.islandTitle}
+              </h3>
+              <Paragraphs items={copy.islandParagraphs} />
+            </div>
+            {show.sketches && (
+              <div id="sketches" className={styles.sketchGrid}>
+                {content.sketches.map((pic, i) => (
+                  <figure key={i} data-story-sketch>
+                    <Artwork art={pic} preview={preview} />
+                  </figure>
                 ))}
-              </ul>
-              <a
-                className={styles.artworkLink}
-                href={storyArtwork["collection-artwork"].file}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View full-size artwork<span aria-hidden="true"> ↗</span>
-              </a>
+              </div>
+            )}
+          </section>
+        )}
+
+        {show.reflection && (
+          <section className={styles.chapter} aria-labelledby="gias-own-words">
+            <h2 id="gias-own-words" className={styles.chapterTitle}>
+              {copy.reflectionTitle}
+            </h2>
+            <p className={styles.reflectionLabel}>{copy.reflectionLabel}</p>
+            <div className={styles.prose}>
+              {copy.reflections.map((reflection, index) => (
+                <section key={index} id={"thought-" + index} className={styles.reflection}>
+                  <h3 className={styles.subheading}>{reflection.title}</h3>
+                  <Paragraphs items={reflection.paragraphs} />
+                </section>
+              ))}
             </div>
-          </div>
-        </section>
-        <div className={styles.bottomReturn}>
-          <BackToAbout href={aboutHref} />
-        </div>
+          </section>
+        )}
+
+        {show.collection && (
+          <section
+            className={`${styles.chapter} ${styles.collection}`}
+            aria-labelledby="offy-collection"
+          >
+            <h2 id="offy-collection" className={styles.collectionHeading}>
+              <Artwork art={art["collection-mark"]} preview={preview} />
+              <span>{copy.collectionTitle}</span>
+            </h2>
+            <p className={styles.copyright}>{copy.copyright}</p>
+            <p className={styles.rights}>{copy.rights}</p>
+            <div id="roster" className={styles.collectionGrid}>
+              <Artwork
+                art={art["offy-prototype"]}
+                preview={preview}
+                className={styles.prototype}
+                sizes="(max-width: 767px) 240px, 360px"
+              />
+              <div>
+                <ul className={styles.looks} aria-label="Original OFFY character designs">
+                  {content.looks.map((look, index) => (
+                    <li key={index} data-collection-look>
+                      <Artwork
+                        art={look}
+                        preview={preview}
+                        sizes="(max-width: 767px) 30vw, (max-width: 1023px) 20vw, 110px"
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {show.full && (
+                  <a
+                    className={styles.artworkLink}
+                    href={
+                      preview
+                        ? preview.src(art["collection-artwork"].src)
+                        : art["collection-artwork"].src
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {art["collection-artwork"].alt}
+                    <span aria-hidden="true"> ↗</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+        <div className={styles.bottomReturn}>{back}</div>
       </article>
     </div>
   );
