@@ -106,7 +106,7 @@ it("reads all live pages, escapes RSS, strips shipping copy, carries exact price
   expect(body.match(/<item>/g)).toHaveLength(2);
   for (const field of [
     "id>1",
-    "title>MINT &amp; ICE Plush Bag Charm",
+    "title>OFFY Mint &amp; Ice Plush Bag Charm – Princess Series",
     "description>Fresh &amp; bright.",
     "price>49.90 USD",
     "link>https://isoffy.com/products/doll-1?country=US",
@@ -115,7 +115,7 @@ it("reads all live pages, escapes RSS, strips shipping copy, carries exact price
     "custom_label_0>princess-lady",
     "google_product_category>1259",
     "google_product_category>3032",
-    "product_type>Tote Bags",
+    "product_type>Bags &amp; Accessories &gt; Handbags &gt; Tote Bags",
     "availability>in_stock",
     "availability>out_of_stock",
     "gtin>4006381333931",
@@ -224,7 +224,7 @@ it("omits legacy attachment boilerplate and invalid XML characters without cutti
   fetcher.mockResolvedValueOnce(
     data([
       item(1, {
-        seo: { title: "x".repeat(149) + "🌸more" },
+        title: "x".repeat(144) + "🌸more",
         descriptionHtml:
           "<p>Wild\u0000 day</p><p>*All outfits and glasses are securely attached and are not removable.</p>",
       }),
@@ -232,7 +232,7 @@ it("omits legacy attachment boilerplate and invalid XML characters without cutti
   );
   const body = await (await get()).text();
   expect(body).toContain("<g:description>Wild day</g:description>");
-  expect(body).toContain("x".repeat(149) + "🌸</g:title>");
+  expect(body).toContain("<g:title>OFFY " + "x".repeat(144) + "🌸</g:title>");
 });
 
 it.each(["GB", "SG"])("fails closed on a complete USD fallback for %s", async (country) => {
@@ -264,3 +264,123 @@ it.each(["preorder", "Pre-order"])(
     expect(body).not.toContain("availability_date");
   },
 );
+
+const attribute = (key: string, ...labels: string[]) => ({
+  namespace: "shopify",
+  key,
+  type: "list.metaobject_reference",
+  value: "[]",
+  references: { nodes: labels.map((value) => ({ label: { value } })) },
+});
+const guide =
+  "https://cdn.shopify.com/s/files/1/0999/4174/4929/files/b317bd392a5906cbd0f007849fb44665.jpg?v=1793281906";
+const closeup =
+  "https://cdn.shopify.com/s/files/1/0999/4174/4929/files/6e596902-8021-4105-98aa-91edfcfc5f40.png?v=1791967806";
+const pics = (url: string) => ({ references: { nodes: [{ image: { url } }] } });
+it("prefers Shopify attributes in order, preserves body copy and separates the merchant hierarchy from SEO", async () => {
+  fetcher.mockResolvedValueOnce(
+    data([
+      item(1, {
+        title: "COLD KITTEN - US EXCLUSIVE DROP",
+        descriptionHtml:
+          "<p>Original &amp; true.</p><p>Original &amp; true.</p><p>RELEASE DATE: NOVEMBER 30, 2026</p>",
+        seo: { title: "Search title", description: "Search summary" },
+        attributes: [
+          null,
+          attribute("color-pattern", "棕色", "Brown", "白", "Baby Blue", "Pink"),
+          attribute("toy-material", "棉", "Polyester"),
+        ],
+        details: pics(closeup),
+        images: { nodes: [{ url: guide }] },
+      }),
+    ]),
+  );
+  const xml = await (await get()).text();
+  expect(xml).toContain("<g:title>OFFY Cold Kitten Plush Bag Charm – Princess Series</g:title>");
+  expect(xml).toContain("<g:description>Original &amp; true.</g:description>");
+  expect(xml).toContain(
+    "<g:product_type>Bags &amp; Accessories &gt; Bag Charms &gt; Plush Bag Charms &gt; Princess Series</g:product_type>",
+  );
+  expect(xml).toContain("<g:color>Brown/White/Baby Blue</g:color>");
+  expect(xml).toContain("<g:material>Cotton/Polyester</g:material>");
+  expect(xml).not.toMatch(/Search title|Search summary|RELEASE DATE|EXCLUSIVE DROP/);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetcher.mock.calls[0][1].body).query).toContain("color-pattern");
+});
+it("ties reviewed colors and materials to current Shopify media, never to a handle or shared series", async () => {
+  fetcher.mockResolvedValueOnce(
+    data([
+      item(1, { details: pics(closeup), images: { nodes: [{ url: guide }] } }),
+      item(2, {
+        handle: "wild-sweetie",
+        details: pics(closeup + "0"),
+        images: { nodes: [{ url: guide + "0" }] },
+      }),
+      item(3, {
+        attributes: [
+          attribute("color-pattern", "未知色"),
+          attribute("toy-material", "gid://shopify/Metaobject/123"),
+        ],
+      }),
+    ]),
+  );
+  const parts = (await (await get()).text()).split("<item>");
+  expect(parts[1]).toContain("<g:color>Brown/Black/White</g:color>");
+  expect(parts[1]).toContain("<g:material>Polyester</g:material>");
+  for (const part of parts.slice(2)) expect(part).not.toMatch(/<g:(color|material)>/);
+});
+it("keeps the paid tote design and explicit materials, without copying shipping-only descriptions", async () => {
+  fetcher.mockResolvedValueOnce(
+    data([
+      item(1, {
+        title: "SLEEPING TOTE BAG - Available for Individual Purchase",
+        descriptionHtml:
+          "<p>Material: Original offy Illustrated Crinkled Tyvek® (Outer) + Heavy-duty Canvas (Lining)</p>",
+      }),
+      item(2, {
+        descriptionHtml:
+          "<p>*Estimated delivery within 10–15 calendar days of placing your order.</p>",
+        description: "*Estimated delivery within 10–15 calendar days of placing your order.",
+      }),
+    ]),
+  );
+  const xml = await (await get()).text();
+  expect(xml).toContain("<g:title>OFFY Sleeping Illustrated Tote Bag</g:title>");
+  expect(xml).toContain("<g:material>Tyvek/Canvas</g:material>");
+  expect(xml).not.toMatch(/<g:id>2<|Estimated delivery|Individual Purchase/);
+});
+
+it("uses custom attributes when available and does not imply a tote design or reuse a replaced material guide", async () => {
+  fetcher.mockResolvedValueOnce(
+    data([
+      item(1, {
+        title: "OFFY TRAVEL TOTE BAG",
+        attributes: [
+          {
+            key: "color",
+            namespace: "custom",
+            type: "list.single_line_text_field",
+            value: JSON.stringify(["Blue", "Blue", "White"]),
+          },
+          {
+            key: "material",
+            namespace: "custom",
+            type: "single_line_text_field",
+            value: "Canvas/Cotton",
+          },
+        ],
+      }),
+      item(2, {
+        title: "MERRY OFFY - DROPS NOV 30 AT 1 PM ET",
+        materialsGuide: { reference: { image: { url: guide + "0" } } },
+        images: { nodes: [{ url: guide }] },
+      }),
+    ]),
+  );
+  const parts = (await (await get()).text()).split("<item>");
+  expect(parts[1]).toContain("<g:title>OFFY Travel Tote Bag</g:title>");
+  expect(parts[1]).toContain("<g:material>Canvas/Cotton</g:material>");
+  expect(parts[1]).toContain("<g:color>Blue/White</g:color>");
+  expect(parts[2]).toContain("<g:title>Merry OFFY Plush Bag Charm – Princess Series</g:title>");
+  expect(parts[2]).not.toContain("<g:material>");
+});

@@ -2,11 +2,10 @@ import { env } from "../../lib/env";
 import type { MerchantCountry } from "../../lib/merchant-market";
 import { SWAN_QUEEN_GIFT_CODE } from "../../lib/order-gifts";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE } from "../../lib/tote-gift";
-import {
-  cleanProductDescriptionText,
-  isDraftProductHandle,
-  productSearchCopy,
-} from "../../lib/seo/metadata";
+import { isDraftProductHandle } from "../../lib/seo/metadata";
+import { extractEstimatedDelivery } from "../../lib/catalog/product-delivery";
+import { extractProductStyling } from "../../lib/catalog/product-styling";
+import { merchantAttributes } from "./merchant-attributes";
 import { BRAND_NAME } from "../../lib/seo/jsonld";
 import { CatalogUnavailableError } from "../shopify/storefront";
 import { merchantProducts, type MerchantNode } from "../shopify/merchant-products";
@@ -50,6 +49,43 @@ function isImage(value: string) {
     !url.password
   );
 }
+function merchantTitle(title: string, tote: boolean, series: string, description: string) {
+  const name = title
+    .trim()
+    .replace(/^Offy\s+/i, "")
+    .replace(
+      /\s*[-–—]\s*(?:Available for Individual Purchase|US Exclusive Drop|Drops [a-z]{3} \d{1,2} at \d{1,2}(?::\d\d)? [ap]m ET)$/i,
+      "",
+    )
+    .replace(/\s+(?:Plush Bag Charm|(?:Illustrated )?Tote Bag)$/i, "")
+    .trim();
+  if (!name) return "";
+  const design = name.replace(/\p{Lu}[\p{Lu}]+/gu, (word) =>
+    word === "OFFY" ? word : word[0] + word.slice(1).toLowerCase(),
+  );
+  const base = design.includes("OFFY") ? design : "OFFY " + design;
+  const bagType = /\billustrated\b/i.test(title + " " + description)
+    ? "Illustrated Tote Bag"
+    : "Tote Bag";
+  return clean(base + " " + (tote ? bagType : "Plush Bag Charm – " + series), 150);
+}
+
+function merchantDescription(node: MerchantNode, product: ReturnType<typeof toLiveDetail>) {
+  const paragraphs = product.descriptionBlocks?.en;
+  const blocks = paragraphs?.length ? paragraphs : [{ text: node.description, bold: false }];
+  const styled = extractProductStyling(blocks).description;
+  const content = extractEstimatedDelivery(styled)
+    .description.map((b) => clean(b.text))
+    .filter(
+      (t) =>
+        t &&
+        !/^(?:release date\s*:|available for preview now\.|\*?\s*All outfits and glasses are securely attached and are not removable\.?$)/i.test(
+          t,
+        ),
+    );
+  return clean([...new Set(content)].join(" "));
+}
+
 function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
   const code = node.handle;
   if (
@@ -74,20 +110,9 @@ function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
   if (!tote && !series) return "unknown_category";
   if (!product.images[0] || !isImage(product.images[0])) return "image";
   const images = [...new Set(product.images.filter(isImage))].slice(0, 10);
-  const title = clean(
-    productSearchCopy(product, "en")
-      .title.replace(/\s*\|\s*is\.offy$/i, "")
-      .replace(/\s*[-–—]\s*Available for Individual Purchase$/i, ""),
-    150,
-  );
-  const description = clean(
-    cleanProductDescriptionText(product, "en").replace(
-      /(?:^|\s)\*?\s*All outfits and glasses are securely attached and are not removable\.?$/i,
-      "",
-    ),
-  );
-  if (!title || !description || (!node.description.trim() && !node.descriptionHtml.trim()))
-    return "content";
+  const description = merchantDescription(node, product);
+  const title = merchantTitle(node.title, tote, series, description);
+  if (!title || !description) return "content";
   const gtin = variant.barcode?.trim();
   const mpn = clean(node.mpn?.value ?? "");
   if ((gtin && !validGtin(gtin)) || mpn.length > 70) return "identifier";
@@ -117,7 +142,10 @@ function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
     brand: BRAND_NAME,
     condition: "new",
     google_product_category: tote ? "3032" : "1259",
-    product_type: tote ? "Tote Bags" : "Plush Bag Charms > " + series,
+    product_type: tote
+      ? "Bags & Accessories > Handbags > Tote Bags"
+      : "Bags & Accessories > Bag Charms > Plush Bag Charms > " + series,
+    ...merchantAttributes(node, tote, description),
     custom_label_0: product.series,
     gtin,
     mpn,

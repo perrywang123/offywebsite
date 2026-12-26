@@ -8,6 +8,16 @@ import { CatalogUnavailableError, validated } from "./storefront";
 
 // Explicit null means unset. Missing availability fields must never be treated as a sale.
 const field = z.object({ type: z.string(), value: z.string() }).nullable();
+const imageReference = z.object({ image: z.object({ url: z.string() }).nullish() });
+const attribute = field.unwrap().extend({
+  namespace: z.string(),
+  key: z.string(),
+  references: z
+    .object({
+      nodes: z.array(z.object({ label: z.object({ value: z.string().nullish() }).nullish() })),
+    })
+    .nullish(),
+});
 const merchantNode = productNodeSchema.extend({
   handle: z.string().min(1),
   description: z.string(),
@@ -17,6 +27,11 @@ const merchantNode = productNodeSchema.extend({
   releaseDate: field,
   productStatus: field,
   expectedShipDate: field,
+  attributes: z.array(attribute.nullable()).optional(),
+  details: z
+    .object({ references: z.object({ nodes: z.array(imageReference) }).nullish() })
+    .nullish(),
+  materialsGuide: z.object({ reference: imageReference.nullish() }).nullish(),
   mpn: z.object({ value: z.string() }).nullable(),
   variants: z.object({
     nodes: z.array(
@@ -48,11 +63,29 @@ export async function merchantProducts(country: MerchantCountry) {
     localization { country { isoCode currency { isoCode } } }
     products(first:40,after:$after,sortKey:ID) {
       nodes {
-        id handle tags title description descriptionHtml availableForSale seo { title description }
+        id handle tags title description descriptionHtml availableForSale
         ${releaseFields}
         ${purchaseStatusFields}
         displayOnly: metafield(namespace:"custom",key:"display_only"){ type value }
         mpn: metafield(namespace:"custom",key:"mpn"){ value }
+        attributes: metafields(identifiers:[
+          {namespace:"shopify",key:"color-pattern"}
+          {namespace:"shopify",key:"toy-material"}
+          {namespace:"shopify",key:"bag-material"}
+          {namespace:"shopify",key:"fabric"}
+          {namespace:"shopify",key:"material"}
+          {namespace:"custom",key:"color"}
+          {namespace:"custom",key:"material"}
+        ]) {
+          namespace key type value
+          references(first:3){nodes{ ... on Metaobject {label:field(key:"label"){value}} }}
+        }
+        details: metafield(namespace:"custom",key:"detail_photos"){
+          references(first:1){nodes{ ... on MediaImage {image{url}} }}
+        }
+        materialsGuide: metafield(namespace:"custom",key:"materials_guide"){
+          reference{ ... on MediaImage {image{url}} }
+        }
         images(first:10){ nodes { url altText } }
         variants(first:1){ nodes { id sku barcode availableForSale price { amount currencyCode } } }
         collections(first:25){ nodes { handle id } pageInfo { hasNextPage endCursor } }
