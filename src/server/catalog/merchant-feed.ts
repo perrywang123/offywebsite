@@ -18,6 +18,16 @@ const seriesNames: Record<string, string> = {
   "playful-life": "Dress-Up Series",
   "limited-christmas-edition": "Limited Christmas Edition",
 };
+
+// Keep the US pilot fixed across Shopify renames, handle changes and catalog reordering.
+const usTitlePilotIds = new Set([
+  "gid://shopify/Product/10557488628001", // Mint Breeze
+  "gid://shopify/Product/10557514711329", // Pink Mallow
+  "gid://shopify/Product/10557544202529", // Petite Bunny
+  "gid://shopify/Product/10557545414945", // Burger Doll
+  "gid://shopify/Product/10562078572833", // Slowday
+]);
+
 function clean(text: string, limit = 5000) {
   const plain = text
     .replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "")
@@ -49,7 +59,13 @@ function isImage(value: string) {
     !url.password
   );
 }
-function merchantTitle(title: string, tote: boolean, series: string, description: string) {
+function merchantTitle(
+  { id, title }: MerchantNode,
+  country: MerchantCountry,
+  tote: boolean,
+  series: string,
+  description: string,
+) {
   const name = title
     .trim()
     .replace(/^Offy\s+/i, "")
@@ -63,6 +79,9 @@ function merchantTitle(title: string, tote: boolean, series: string, description
   const design = name.replace(/\p{Lu}[\p{Lu}]+/gu, (word) =>
     word === "OFFY" ? word : word[0] + word.slice(1).toLowerCase(),
   );
+  if (country === "US" && !tote && usTitlePilotIds.has(id)) {
+    return clean(`${BRAND_NAME} ${design} Plush Bag Charm – OFFY ${series}`, 150);
+  }
   const base = design.includes("OFFY") ? design : "OFFY " + design;
   const bagType = /\billustrated\b/i.test(title + " " + description)
     ? "Illustrated Tote Bag"
@@ -111,7 +130,7 @@ function offer(node: MerchantNode, country: MerchantCountry, now: Date) {
   if (!product.images[0] || !isImage(product.images[0])) return "image";
   const images = [...new Set(product.images.filter(isImage))].slice(0, 10);
   const description = merchantDescription(node, product);
-  const title = merchantTitle(node.title, tote, series, description);
+  const title = merchantTitle(node, country, tote, series, description);
   if (!title || !description) return "content";
   const gtin = variant.barcode?.trim();
   const mpn = clean(node.mpn?.value ?? "");

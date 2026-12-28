@@ -139,6 +139,52 @@ it.each(["?country=", "?country=fr", "?country=US&country=GB", "?country=US%20"]
     expect(fetcher).not.toHaveBeenCalled();
   },
 );
+
+const pilotCharms = [
+  [10557488628001, "MINT BREEZE", "frontpage", "Mint Breeze", "Princess Series"],
+  [10557514711329, "PINK MALLOW", "frontpage", "Pink Mallow", "Princess Series"],
+  [10557544202529, "PETITE BUNNY", "趣味生活系列", "Petite Bunny", "Dress-Up Series"],
+  [10557545414945, "BURGER DOLL", "趣味生活系列", "Burger Doll", "Dress-Up Series"],
+  [10562078572833, "SLOWDAY", "outdoor-sporty系列", "Slowday", "Streetwear Series"],
+] as const;
+
+it.each(["", "?country=US"])("changes only the five US charm titles for feed %s", async (query) => {
+  const charms = pilotCharms.map(([id, title, handle], index) =>
+    item(index + 1, {
+      id: "gid://shopify/Product/" + id,
+      title,
+      collections: { nodes: [{ handle }], pageInfo: end },
+    }),
+  );
+  const control = item(6, { handle: "mint-breeze", title: "MINT BREEZE" });
+  fetcher.mockResolvedValueOnce(data([...charms, control]));
+  const xml = await (await get(query)).text();
+  expect([...xml.matchAll(/<g:title>(.*?)<\/g:title>/g)].map((match) => match[1])).toEqual([
+    ...pilotCharms.map(
+      ([, , , design, series]) => `is.offy ${design} Plush Bag Charm – OFFY ${series}`,
+    ),
+    "OFFY Mint Breeze Plush Bag Charm – Princess Series",
+  ]);
+  expect(xml.match(/<g:brand>is\.offy<\/g:brand>/g)).toHaveLength(6);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("uses live names for selected IDs and never replaces an excluded pilot product", async () => {
+  fetcher.mockResolvedValueOnce(
+    data([
+      item(10557488628001, { title: "OFFY MINT & ICE - US EXCLUSIVE DROP" }),
+      item(10557514711329, { productStatus: metafield("on-hold") }),
+      item(3, { title: "PINK MALLOW" }),
+    ]),
+  );
+  const xml = await (await get()).text();
+  expect(xml.match(/<item>/g)).toHaveLength(2);
+  expect(xml).toContain(
+    "<g:title>is.offy Mint &amp; Ice Plush Bag Charm – OFFY Princess Series</g:title>",
+  );
+  expect(xml).toContain("<g:title>OFFY Pink Mallow Plush Bag Charm – Princess Series</g:title>");
+});
+
 it.each(["US", "CA", "GB", "AU", "NZ", "SG", "MY", "TH", "HK"])(
   "locks the %s offer to verified Shopify context",
   async (cc) => {
@@ -154,11 +200,20 @@ it.each(["US", "CA", "GB", "AU", "NZ", "SG", "MY", "TH", "HK"])(
       MY: "MYR",
     }[cc]!;
     fetcher.mockResolvedValueOnce(
-      data([item(1, {}, { price: { amount: "35", currencyCode: currency } })], cc, currency),
+      data(
+        [item(10557488628001, {}, { price: { amount: "35", currencyCode: currency } })],
+        cc,
+        currency,
+      ),
     );
     const body = await (await get("?country=" + cc.toLowerCase())).text();
     expect(body).toContain("35.00 " + currency);
     expect(body).toContain("?country=" + cc);
+    expect(body).toContain(
+      cc === "US"
+        ? "<g:title>is.offy Mint &amp; Ice Plush Bag Charm – OFFY Princess Series</g:title>"
+        : "<g:title>OFFY Mint &amp; Ice Plush Bag Charm – Princess Series</g:title>",
+    );
     expect(JSON.parse(fetcher.mock.calls[0][1].body).query).toContain("country: " + cc);
   },
 );
