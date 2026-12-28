@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../kol/db";
 import { metaEvents, metaOrderEvidence } from "../db/schema";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@/lib/meta/events";
 import { encryptDiagnostic } from "../checkout-diagnostics/crypto";
 import { evidenceWhere, labelledTest, type EvidenceFilter } from "./filters";
-import { pruneOrderEvidence } from "./retention";
+import { pruneOrderEvidence, pruneObservations } from "./retention";
 const DAY = 86400000;
 export const visitorHash = (id: string, key: Buffer) =>
   createHmac("sha256", key)
@@ -61,30 +61,8 @@ export function acceptEvent(
         throw new Error("event_conflict");
       return { duplicate: true };
     }
-    tx.delete(metaEvents)
-      .where(lt(metaEvents.createdAt, now - 30 * DAY))
-      .run();
+    pruneObservations(tx, now, true);
     pruneOrderEvidence(tx, now);
-    if (tx.select({ n: count() }).from(metaEvents).get()!.n >= 20000) {
-      const disposable = tx
-        .select({ id: metaEvents.id })
-        .from(metaEvents)
-        .where(
-          inArray(metaEvents.status, ["observed", "unconfigured", "sent", "failed", "suppressed"]),
-        )
-        .orderBy(asc(metaEvents.createdAt))
-        .limit(500)
-        .all();
-      if (!disposable.length) throw new Error("observation_capacity");
-      tx.delete(metaEvents)
-        .where(
-          inArray(
-            metaEvents.id,
-            disposable.map((row) => row.id),
-          ),
-        )
-        .run();
-    }
     tx.insert(metaEvents)
       .values({
         id: input.eventId,
@@ -130,20 +108,15 @@ export function claimJobs(db: Db, now = Date.now()) {
       .set({
         status: "suppressed",
         payload: null,
-        lastError: "shopify_owned_checkout",
+        lastError: "not_offy_capi_event",
         leaseUntil: 0,
         leaseToken: null,
       })
       .where(
-        and(
-          inArray(metaEvents.name, ["InitiateCheckout", "CheckoutReady"]),
-          inArray(metaEvents.status, ["pending", "sending"]),
-        ),
+        and(ne(metaEvents.name, "AddToCart"), inArray(metaEvents.status, ["pending", "sending"])),
       )
       .run();
-    tx.delete(metaEvents)
-      .where(lt(metaEvents.createdAt, now - 30 * DAY))
-      .run();
+    pruneObservations(tx, now);
     tx.update(metaEvents)
       .set({ status: "failed", payload: null, lastError: "event_expired" })
       .where(
@@ -168,6 +141,7 @@ export function claimJobs(db: Db, now = Date.now()) {
       .from(metaEvents)
       .where(
         and(
+          eq(metaEvents.name, "AddToCart"),
           lte(metaEvents.dueAt, now),
           or(
             eq(metaEvents.status, "pending"),

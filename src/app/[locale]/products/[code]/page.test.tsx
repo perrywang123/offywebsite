@@ -84,6 +84,8 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/products/lady-pearl",
+  useSearchParams: () => new URLSearchParams("utm_source=meta&ad_id=123"),
   useRouter: () => router,
   notFound: () => {
     throw new Error("notFound()");
@@ -221,6 +223,42 @@ async function renderPdp(locale: "en" | "zh" = "en", code: string = CURRENT.code
   const ui = await ProductDetailPage({ params: Promise.resolve({ locale, code }) });
   return render(ui);
 }
+
+it("publishes one Shopify product view for a resolved ad landing and respects disabled tracking", async () => {
+  const publish = vi.fn();
+  const original = { ...env };
+  const view = {
+    id: "gid://shopify/Product/1",
+    variantId: "gid://shopify/ProductVariant/1",
+    vendor: "OFFY",
+    variantTitle: "Default Title",
+    title: "LADY PEARL",
+    price: { amount: "49.90", currencyCode: "USD" },
+    quantity: 1,
+  } as const;
+  pdpState.product = { ...CURRENT, shopifyView: view };
+  vi.stubGlobal("Shopify", { analytics: { publish } });
+  try {
+    Object.assign(env, {
+      SHOPIFY_ANALYTICS_SHOP_ID: "123",
+      SHOPIFY_STORE_DOMAIN: "test.myshopify.com",
+      KOL_ACCOUNTING_MODE: "offy",
+      META_TRACKING_ENABLED: "false",
+    });
+    (await renderPdp()).unmount();
+    expect(publish).not.toHaveBeenCalled();
+    env.KOL_ACCOUNTING_MODE = "collabs";
+    const page = await renderPdp();
+    page.rerender(
+      await ProductDetailPage({ params: Promise.resolve({ locale: "en", code: CURRENT.code }) }),
+    );
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith("product_viewed", { products: [view] });
+  } finally {
+    Object.assign(env, original);
+    vi.unstubAllGlobals();
+  }
+});
 
 it("shows the Pre-order notice with both desktop and mobile purchase actions", async () => {
   pdpState.product = {

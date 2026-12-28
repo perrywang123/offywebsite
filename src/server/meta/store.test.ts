@@ -132,3 +132,35 @@ describe("Meta durable outbox", () => {
     ).toBe(true);
   });
 });
+
+it("quarantines non-cart legacy deliveries before the worker can lease them", () => {
+  const db = testDb();
+  const key = randomBytes(32),
+    now = Date.now();
+  for (const name of ["Purchase", "CustomEvent", "PageView", "InitiateCheckout"]) {
+    const id = randomUUID();
+    acceptEvent(
+      db,
+      {
+        eventId: id,
+        visitorId: randomUUID(),
+        name: "AddToCart",
+        occurredAt: now,
+        consent: true,
+        pagePath: "/",
+        source: {},
+        data: {},
+      },
+      { key, now, origin: "https://store.test", capi: true },
+    );
+    db.update(metaEvents).set({ name }).where(eq(metaEvents.id, id)).run();
+  }
+  expect(claimJobs(db, now)).toHaveLength(0);
+  expect(
+    db
+      .select()
+      .from(metaEvents)
+      .all()
+      .every((r) => r.status === "suppressed" && r.payload === null),
+  ).toBe(true);
+});

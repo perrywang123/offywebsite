@@ -6,6 +6,7 @@ import { evidenceOverview, traceEvidence } from "./evidence";
 import { listMetaEvents } from "./store";
 import { getMetaDb } from "./runtime";
 import { shopifyAdminConfigured } from "../kol/shopify";
+import { readRetention } from "./retention";
 import { readMetaAnalytics } from "./analytics";
 import { orderReconciliationFilter, readMetaOrderEvidence } from "./reconciliation";
 /** Caller has already required ingress + authenticated admin. Never mutate on GET. */
@@ -40,6 +41,7 @@ export async function metaAdminGet(request: Request, path: string[]) {
         now,
       ),
       analytics: scope.analytics,
+      retention: readRetention(db, filter, now),
       config: {
         enabled: config.enabled,
         pixelId: config.pixelId,

@@ -1,4 +1,4 @@
-import { and, asc, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, gte, sql, lt } from "drizzle-orm";
 import { analyticsMetrics, type AnalyticsMetric, type AnalyticsStage } from "@/lib/meta/analytics";
 import { normalizeMetaSource } from "@/lib/meta/events";
 import type { Db } from "../kol/db";
@@ -80,7 +80,7 @@ function cohort(rows: Observation[], orders: Map<string, Order[]>) {
   };
 }
 
-/** Read-only, bounded by the existing 30-day/20k retained-observation policy.
+/** Read-only, bounded by the existing 30-day/120k retained-observation policy.
  * Private stage memberships never belong in the HTTP response. */
 export function readMetaAnalytics(db: Db, filter: EvidenceFilter, now = Date.now()) {
   const scope = {
@@ -117,7 +117,7 @@ export function readMetaAnalytics(db: Db, filter: EvidenceFilter, now = Date.now
         .from(metaOrderEvidence)
         .where(
           and(
-            inArray(metaOrderEvidence.attemptId, attempts),
+            sql`${metaOrderEvidence.attemptId} IN (SELECT value FROM json_each(${JSON.stringify(attempts)}))`,
             gte(metaOrderEvidence.createdAt, range.from),
             lt(metaOrderEvidence.createdAt, range.to),
           ),

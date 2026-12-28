@@ -26,15 +26,19 @@ export function getDiscount(headers: Headers) {
     return undefined;
   }
 }
+// Keep Hydrogen session / consent cookies, never Offy admin or lookalike cookies.
+function shopifyCookies(headers: Headers) {
+  return (headers.get("cookie") ?? "")
+    .split(";")
+    .map((value) => value.trim())
+    .filter((value) =>
+      /^(?:_shopify_[a-zA-Z0-9_-]+|_tracking_consent|localization|cart)=/.test(value),
+    )
+    .join("; ");
+}
 export function trackingContext(request: Request, country: string, locale: string) {
   const headers = new Headers(request.headers);
-  headers.set(
-    "cookie",
-    (headers.get("cookie") ?? "")
-      .split(";")
-      .filter((c) => /^\s*(?:_shopify_|_tracking_consent|localization|cart)/.test(c))
-      .join(";"),
-  );
+  headers.set("cookie", shopifyCookies(headers));
   const incoming = new URL(request.url),
     canonical = new URL(env.SITE_URL);
   // Next.js may expose an internal container URL behind Nginx. Never send that
@@ -72,7 +76,7 @@ export function storefrontClient(request: Request) {
 export function isTrackingPath(path: string) {
   return (
     /^\/api\/(?:unstable|2\d{3}-\d{2})\/graphql\.json$/.test(path) ||
-    /^\/__shopify\/(?:collect|api\/(?:collect|(?:unstable|2\d{3}-\d{2})\/graphql\.json)|services\/privacy_consent)(?:\/|$)/.test(
+    /^\/__shopify\/(?:collect|api\/(?:collect|(?:unstable|2\d{3}-\d{2})\/graphql\.json)|services\/privacy_consent)\/?$/.test(
       path,
     )
   );
@@ -86,20 +90,37 @@ export async function trackingProxy(request: Request) {
     return new Response("Not found", { status: 404 });
   if (!["GET", "POST", "HEAD", "OPTIONS"].includes(request.method))
     return new Response(null, { status: 405 });
-  // Authentication cookies and Offy application headers never leave our origin.
-  const headers = new Headers(request.headers);
-  const cookies = (headers.get("cookie") ?? "")
-    .split(";")
-    .filter((c) => /^\s*(?:_shopify_|_tracking_consent|localization|cart)/.test(c))
-    .join(";");
-  headers.set("cookie", cookies);
-  for (const name of [...headers.keys()])
-    if (
-      name.startsWith("x-offy-") ||
-      name === "authorization" ||
-      name.startsWith("x-shopify-access-token")
-    )
-      headers.delete(name);
+  const origin = request.headers.get("origin");
+  if (
+    (origin && origin !== new URL(env.SITE_URL).origin) ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  ) {
+    return new Response(null, { status: 403 });
+  }
+  // The generic Hydrogen API proxy forwards other incoming headers by default.
+  // Forward the browser SDK contract only. In particular, omit proxy and private tokens.
+  const headers = new Headers();
+  for (const name of [
+    "accept",
+    "accept-language",
+    "content-type",
+    "origin",
+    "referer",
+    "user-agent",
+    "sec-gpc",
+    "shopify-storefront-consent-management",
+    "shopify-storefront-id",
+    "x-shopify-storefront-access-token",
+    "x-shopify-uniquetoken",
+    "x-shopify-visittoken",
+    "x-requested-with",
+    "access-control-request-method",
+    "access-control-request-headers",
+  ]) {
+    const value = request.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  headers.set("cookie", shopifyCookies(request.headers));
   try {
     const safe = new Request(request, { headers }),
       { client, context } = storefrontClient(safe);

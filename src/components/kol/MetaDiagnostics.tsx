@@ -10,12 +10,14 @@ import {
   metaEvidenceTime as time,
   orderStatusLabel,
 } from "./MetaOrderReconciliation";
+import type { readRetention } from "@/server/meta/retention";
 import type { MetaAnalyticsData } from "@/server/meta/analytics";
 import type { AnalyticsStage } from "@/lib/meta/analytics";
 import { decimal } from "@/server/kol/money";
 type Evidence = ReturnType<typeof listMetaEvents> & {
   overview?: ReturnType<typeof evidenceOverview>;
   analytics?: MetaAnalyticsData;
+  retention?: ReturnType<typeof readRetention>;
   config: {
     enabled: boolean;
     pixelId: string;
@@ -50,6 +52,56 @@ const sourceText = (source: Record<string, string>) =>
     .map(([k, v]) => `${k}=${v}`)
     .join(" · ") || "未记录来源标签";
 type Order = NonNullable<Evidence["overview"]>["orders"][number];
+function RetentionNotice({ history }: { history: ReturnType<typeof readRetention> }) {
+  return (
+    <>
+      {history.partial && (
+        <p className="meta-snapshot-note" role="status">
+          <strong>所选时段的明细可能不完整。</strong> {history.clipped && "查询已截到最近 30 天。"}
+          {history.firstView !== null
+            ? `全站最早保留的非测试页面访问为 ${time(history.firstView)}（上海时间）。`
+            : "当前没有可查的全站非测试页面访问。"}
+          {history.removedViews > 0 &&
+            `所选日期因容量限制已清理 ${history.removedViews} 条浏览明细。`}
+          缺少记录的日期不能按零流量解读。
+        </p>
+      )}
+      {history.archive.length > 0 && (
+        <details className="meta-viz-daily">
+          <summary>全站匿名日汇总 · 明细已过期</summary>
+          <p className="meta-filter-note">
+            仅列出已归档的非测试事件次数，按上海日期保留最多 365
+            天。不跟随广告筛选，不计入漏斗。未采集或此前已删除的数据无法补回。
+          </p>
+          <div className="table-scroll">
+            <table aria-label="已归档的全站事件次数">
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>页面浏览</th>
+                  <th>商品浏览</th>
+                  <th>加购</th>
+                  <th>结账准备</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.archive.map((row) => (
+                  <tr key={row.day}>
+                    <td>{row.day}</td>
+                    <td>{row.views}</td>
+                    <td>{row.products}</td>
+                    <td>{row.carts}</td>
+                    <td>{row.checkouts}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </>
+  );
+}
 function Orders({ orders }: { orders: Order[] }) {
   return (
     <div className="meta-orders">
@@ -503,9 +555,12 @@ export function MetaDiagnostics() {
           包含内部测试与 Shopify 测试订单
         </label>
         <p className="meta-filter-note">
-          日期按 Asia/Shanghai；最多保留 30 天 / 20,000 条记录。修改后点击“应用筛选”。
+          日期按上海时间统计。明细最多保留 30 天
+          {data?.retention && `，上限 ${data.retention.limit.toLocaleString("en-US")} 条`}
+          。修改后点击“应用筛选”。
         </p>
       </details>
+      {data?.retention && <RetentionNotice history={data.retention} />}
       {(loading || error) && data && (
         <p className="meta-snapshot-note" role="status">
           {loading

@@ -1,3 +1,4 @@
+import type { ProductPayload } from "@shopify/hydrogen";
 import type { DescriptionBlock } from "../description-html";
 import type { ToteGiftStyles } from "../tote-gift";
 import type { ProductPurchaseStatus } from "./purchase-status";
@@ -84,6 +85,8 @@ export interface Product {
   /** Optional badge rendered on the card, e.g. "区域限定" (regional exclusive). */
   badge?: string;
   shopifyProductId?: string;
+  /** Optional, current-market PDP view. Never used for pricing or checkout. */
+  shopifyView?: ProductPayload;
   displayOnly?: boolean;
   shopifyCollectionIds?: string[];
   toteGift?: ToteGiftStyles;

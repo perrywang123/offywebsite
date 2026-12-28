@@ -67,6 +67,7 @@ async function main() {
     id: "gid://shopify/Product/999",
     handle: giftPreview ? "offy_redrush" : "integration-sample",
     title: giftPreview ? "NEON RUSH" : "OFFY Integration Sample",
+    vendor: "OFFY Integration",
     tags: [],
     description: "Isolated mock Shopify product. No real purchase.",
     descriptionHtml: "<p>Isolated mock Shopify product. No real purchase.</p>",
@@ -86,6 +87,7 @@ async function main() {
       nodes: [
         {
           id: "gid://shopify/ProductVariant/999",
+          title: "Default Title",
           sku: "TEST-ONLY",
           availableForSale: true,
           price: { amount: giftPreview ? "45.90" : "100.00", currencyCode: "USD" },

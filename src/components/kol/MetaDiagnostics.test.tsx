@@ -186,3 +186,31 @@ it.each([{ id: "120100000000000003" }, { id: undefined }])(
     expect(screen.queryByRole("button", { name: "复制广告 ID" }) !== null).toBe(Boolean(id));
   },
 );
+
+it("warns operators before interpreting a truncated period and separates global archived totals", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        config: { enabled: true },
+        total: 0,
+        rows: [],
+        retention: {
+          firstView: Date.parse("2026-12-18T00:00:00Z"),
+          limit: 120000,
+          partial: true,
+          clipped: false,
+          removedViews: 500,
+          archive: [{ day: "2026-10-10", views: 132, products: 82, carts: 16, checkouts: 12 }],
+        },
+      }),
+    }),
+  );
+  render(<MetaDiagnostics />);
+  expect(await screen.findByText(/所选时段的明细可能不完整/)).toBeVisible();
+  expect(screen.getByText(/已清理 500 条浏览明细/)).toBeVisible();
+  fireEvent.click(screen.getByText(/全站匿名日汇总/));
+  expect(screen.getByText("2026-10-10")).toBeVisible();
+  expect(screen.getByText("132")).toBeVisible();
+});

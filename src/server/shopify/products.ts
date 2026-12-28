@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SearchSeo } from "../../lib/catalog/types";
+import type { Product, SearchSeo } from "../../lib/catalog/types";
 import type { ProductPurchaseStatus } from "../../lib/catalog/purchase-status";
 import { SHOPIFY_VARIANT_ID, TOTE_GIFT_CODE, type ToteGiftStyles } from "../../lib/tote-gift";
 import { SWAN_QUEEN_GIFT_CODE } from "../../lib/order-gifts";
@@ -24,6 +24,7 @@ import {
 } from "./storefront";
 
 export interface ShopifyProductData {
+  shopifyView?: Product["shopifyView"];
   seo?: SearchSeo;
   productId: string;
   title: string;
@@ -54,6 +55,7 @@ const productSchema = z.object({
       id: z.string().min(1),
       tags: z.array(z.string()),
       title: z.string().min(1),
+      vendor: z.string().trim().optional().catch(undefined),
       seo: z.object({ title: z.string().nullish(), description: z.string().nullish() }).nullish(),
       description: z.string().optional(),
       descriptionHtml: z.string().optional(),
@@ -72,6 +74,7 @@ const productSchema = z.object({
           .array(
             z.object({
               id: z.string().min(1),
+              title: z.string().trim().optional().catch(undefined),
               availableForSale: z.boolean(),
               sku: z.string().nullable().optional(),
               price: moneySchema,
@@ -152,14 +155,14 @@ export async function fetchProductData(
       `
     query ProductEnrich($handle:String!) @inContext(country: ${cc}) {
       product(handle:$handle) {
-        id tags title description descriptionHtml updatedAt availableForSale seo { title description }
+        id tags title vendor description descriptionHtml updatedAt availableForSale seo { title description }
         ${releaseFields}
         ${purchaseStatusFields}
         ${deliveryFields}
         images(first:10) { nodes { url altText } }
         ${isToteGift ? "options { name values }" : ""}
         variants(first:${isToteGift ? 100 : 1}) {
-          nodes { id sku availableForSale price { amount currencyCode }
+          nodes { id sku title availableForSale price { amount currencyCode }
             ${isToteGift ? "selectedOptions { name value } image { url }" : ""}
             ${isToteGift || isSwanGift ? "currentlyNotInStock" : ""}
           }
@@ -191,7 +194,28 @@ export function mapShopifyProduct(
   const toteGift = isToteGift ? toteStyles(p) : undefined;
   const collectionIds = p.collections.nodes.flatMap(({ id }) => (id ? [id] : []));
   const hasImageAlts = p.images.nodes.some((n) => n.altText !== undefined);
+  // Use the exact Storefront amount for analytics, including zero-decimal markets.
+  // Incomplete optional metadata must never make a valid product unavailable.
+  const shopifyView: Product["shopifyView"] =
+    !isToteGift &&
+    !isSwanGift &&
+    p.vendor &&
+    variant.title &&
+    /^gid:\/\/shopify\/Product\/\d+$/.test(p.id) &&
+    SHOPIFY_VARIANT_ID.test(variant.id)
+      ? {
+          id: p.id,
+          title: p.title,
+          vendor: p.vendor,
+          variantId: variant.id,
+          variantTitle: variant.title,
+          quantity: 1,
+          price: variant.price as NonNullable<Product["shopifyView"]>["price"],
+          sku: variant.sku ?? null,
+        }
+      : undefined;
   return {
+    ...(shopifyView ? { shopifyView } : {}),
     ...(releaseAt === undefined ? {} : { releaseAt }),
     ...(purchaseStatus ? { purchaseStatus } : {}),
     ...(estimatedDelivery ? { estimatedDelivery } : {}),

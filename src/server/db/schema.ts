@@ -1,3 +1,4 @@
+import { isNotNull } from "drizzle-orm";
 import type { AboutContent } from "@/lib/content/about-config";
 import { blob, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { HomeContent } from "@/lib/home-content";
@@ -95,8 +96,19 @@ export const metaEvents = sqliteTable(
     index("meta_due_idx").on(t.status, t.dueAt),
     index("meta_visitor_idx").on(t.visitorHash),
     index("meta_created_idx").on(t.createdAt),
+    index("meta_event_attempt_idx").on(t.attemptId).where(isNotNull(t.attemptId)),
   ],
 );
+
+/** Only unlabelled daily totals of removed observations. No order, visitor or ad identifiers. */
+export const metaDailyVolumes = sqliteTable("meta_daily_volumes", {
+  day: text("day").primaryKey(),
+  views: integer("views").notNull().default(0),
+  products: integer("products").notNull().default(0),
+  carts: integer("carts").notNull().default(0),
+  checkouts: integer("checkouts").notNull().default(0),
+  removedViews: integer("removed_views").notNull().default(0),
+});
 
 /** Minimal read-only Shopify facts linked to consented checkout observations. */
 export const metaOrderEvidence = sqliteTable(

@@ -1,8 +1,22 @@
+import { capiMetaEvent } from "@/lib/meta/events";
 export async function deliver(
   payload: unknown,
   config: { endpoint: string; token: string; testCode?: string },
   fetcher: typeof fetch = fetch,
 ): Promise<{ ok: boolean; retryable?: boolean; error?: string }> {
+  // Re-check the decrypted payload independently of the outbox row.
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    !("event_name" in payload) ||
+    typeof payload.event_name !== "string" ||
+    !capiMetaEvent(payload.event_name) ||
+    !("event_id" in payload) ||
+    typeof payload.event_id !== "string" ||
+    !payload.event_id.trim()
+  ) {
+    return { ok: false, retryable: false, error: "invalid_delivery_event" };
+  }
   try {
     const response = await fetcher(config.endpoint, {
       method: "POST",

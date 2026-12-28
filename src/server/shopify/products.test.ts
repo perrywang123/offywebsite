@@ -74,6 +74,47 @@ function mockFetch(json: unknown, ok = true): typeof fetch {
 }
 
 describe("fetchProductData", () => {
+  it("reuses a single market response for a real Shopify product view and skips partial telemetry", async () => {
+    for (const vendor of ["OFFY", "", undefined]) {
+      const f = mockFetch({
+        data: {
+          product: {
+            title: "MINT",
+            vendor,
+            availableForSale: true,
+            images: { nodes: [] },
+            collections: { nodes: [] },
+            variants: {
+              nodes: [
+                {
+                  id: "gid://shopify/ProductVariant/2",
+                  title: "Green",
+                  price: { amount: "37.90", currencyCode: "GBP" },
+                },
+              ],
+            },
+          },
+        },
+      });
+      const result = await fetchProductData("mint", f, "GB");
+      expect(f).toHaveBeenCalledTimes(1);
+      const query = JSON.parse(String(vi.mocked(f).mock.calls[0][1]?.body)).query;
+      expect(query).toMatch(/\bvendor\b/);
+      expect(query).toMatch(/variants\(first:1\)\s*\{\s*nodes\s*\{[^}]*\btitle\b/);
+      expect(result).toMatchObject({ available: true, priceCents: 3790, currency: "GBP" });
+      if (vendor) {
+        expect(result?.shopifyView).toMatchObject({
+          id: "gid://shopify/Product/1",
+          title: "MINT",
+          vendor,
+          variantId: "gid://shopify/ProductVariant/2",
+          variantTitle: "Green",
+          price: { amount: "37.90", currencyCode: "GBP" },
+          quantity: 1,
+        });
+      } else expect(result?.shopifyView).toBeUndefined();
+    }
+  });
   it.each([
     [
       " Restocking ",

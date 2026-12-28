@@ -5,6 +5,8 @@ import { arrangeSeries } from "@/lib/catalog/series-product-order";
 import { priorityFacts } from "@/lib/catalog/product-priority";
 import { seriesForProduct } from "@/lib/catalog/series-navigation";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
+import { ShopifyPageTracking } from "@/components/collabs/ShopifyTracking";
+import { shopifyTrackingEnabled } from "@/server/collabs/mode";
 import {
   pageAlternates,
   isDraftProductHandle,
@@ -323,6 +325,14 @@ export default async function ProductDetailPage({
         />
       )}
       <JsonLd data={breadcrumbLd} />
+      {product.shopifyView && !product.isUpcoming && shopifyTrackingEnabled() && (
+        <ShopifyPageTracking
+          resource={{
+            path: publicPath(locale, `/products/${product.code}`),
+            product: product.shopifyView,
+          }}
+        />
+      )}
       {!product.isUpcoming && (
         <MetaProductView
           product={{

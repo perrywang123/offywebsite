@@ -10,7 +10,7 @@ describe("CAPI bounded delivery", () => {
       );
     expect(
       await deliver(
-        { event_id: "a" },
+        { event_name: "AddToCart", event_id: "a" },
         { endpoint: "https://graph.facebook.com/v24.0/123/events", token: "private-token" },
         send,
       ),
@@ -18,14 +18,14 @@ describe("CAPI bounded delivery", () => {
     expect(send.mock.calls[0][1].headers.Authorization).toBe("Bearer private-token");
     expect(
       await deliver(
-        {},
+        { event_name: "AddToCart", event_id: "a" },
         { endpoint: "https://graph.facebook.com/v24.0/123/events", token: "secret" },
         vi.fn().mockResolvedValue(new Response("secret details", { status: 503 })),
       ),
     ).toEqual({ ok: false, retryable: true, error: "http_503" });
     expect(
       await deliver(
-        {},
+        { event_name: "AddToCart", event_id: "a" },
         { endpoint: "https://graph.facebook.com/v24.0/123/events", token: "secret" },
         vi
           .fn()
@@ -36,3 +36,18 @@ describe("CAPI bounded delivery", () => {
     ).toEqual({ ok: false, retryable: false, error: "meta_rejected" });
   });
 });
+
+it.each(["Purchase", "InitiateCheckout", "CheckoutReady", "ViewContent", undefined])(
+  "blocks decoded %s payloads before network I/O",
+  async (event_name) => {
+    const fetcher = vi.fn();
+    expect(
+      await deliver(
+        { event_name, event_id: "a" },
+        { endpoint: "https://invalid.test", token: "unused" },
+        fetcher,
+      ),
+    ).toMatchObject({ ok: false, retryable: false });
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);

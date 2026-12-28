@@ -144,7 +144,17 @@ it("treats an on-hold product as unpurchasable even when stocked and flagged as 
 });
 
 it("passes product SEO through without replacing the real name or commerce", async () => {
+  const shopifyView = {
+    id: "gid://shopify/Product/1",
+    variantId: "gid://shopify/ProductVariant/1",
+    vendor: "OFFY",
+    variantTitle: "Green",
+    title: "Real product",
+    price: { amount: "37.90", currencyCode: "GBP" },
+    quantity: 1,
+  };
   mockedProductData.mockResolvedValue({
+    shopifyView,
     title: "Real product",
     description: "Real description",
     descriptionBlocks: [],
@@ -158,6 +168,7 @@ it("passes product SEO through without replacing the real name or commerce", asy
     seo: { title: "Search title", description: "Search summary" },
   });
   const result = await getLiveProductByCode("real", "GB");
+  expect(result?.shopifyView).toEqual(shopifyView);
   expect(result?.seo).toEqual({ title: "Search title", description: "Search summary" });
   expect(result).toMatchObject({
     name: { en: "Real product" },

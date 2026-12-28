@@ -1,6 +1,11 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { env } from "@/lib/env";
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/collections/outdoor-sporty",
+  useSearchParams: () => new URLSearchParams("utm_source=meta"),
+}));
 
 /**
  * `/collections/<series>` metadata 测试。
@@ -154,6 +159,29 @@ describe("/collections/<series> metadata · self-canonical", () => {
  * `Home > Series > <系列名>`,每级 position 从 1 开始、item 是绝对 URL。
  * 系列名取渲染页面用的同一份实时名(不是 slug、也不是写死的英文名)。
  */
+it("reports a dedicated Shopify collection view with its real handle rather than its site slug", async () => {
+  const publish = vi.fn();
+  const original = { ...env };
+  vi.stubGlobal("Shopify", { analytics: { publish } });
+  try {
+    Object.assign(env, {
+      SHOPIFY_ANALYTICS_SHOP_ID: "123",
+      SHOPIFY_STORE_DOMAIN: "test.myshopify.com",
+      KOL_ACCOUNTING_MODE: "collabs",
+    });
+    render(
+      await SeriesPage({ params: Promise.resolve({ locale: "en", series: "outdoor-sporty" }) }),
+    );
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith("collection_viewed", {
+      collection: { id: "gid://shopify/Collection/77", handle: "outdoor-sporty系列" },
+    });
+  } finally {
+    Object.assign(env, original);
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("/collections/<series> · JSON-LD(BreadcrumbList)", () => {
   const SITE_URL = env.SITE_URL.replace(/\/+$/, "");
 

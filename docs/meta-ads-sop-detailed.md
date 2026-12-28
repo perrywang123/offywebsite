@@ -34,9 +34,15 @@ Offy 后台的折叠链接助手能复制这段参数并预览拼接结果。它
 
 **Events Manager**：看 Overview、Diagnostics、事件的 Browser/Server 去重与匹配质量。总览处理前事件数不是订单数。一次 AddToCart 的 event ID 应一致；单有同名事件或“Meeting best practices”不能证明两套不同编号的结账已去重。本次停止 Offy 自发 IC，只影响上线后的新代码；旧页面未重新加载时仍可能调用旧 Pixel，历史数据保留。
 
-看到 `Purchase` 去重警告时，用一笔正常成交的 Shopify 订单核对两路事件的名称、事件 ID 与去重结果。如果官方集成需要排查，保留数据集、购买时间和可见的事件 ID。 [Meta 去重规则](https://developers.facebook.com/documentation/ads-commerce/conversions-api/deduplicate-pixel-and-server-events)
+看到 `Purchase` 去重警告时，先找一笔正常成交、两端都有记录的订单，在同一数据集比对事件名称和浏览器 `eventID`、服务器 `event_id`，再看平台去重结果。订单号便于找到同一笔成交。事件 ID 覆盖率 100% 也可能对应不同的 ID。若平台没有成对样本，记录为“待核实”，不要自行补发购买事件或按固定比例折算订单数。参见 [Meta 去重规则](https://developers.facebook.com/documentation/ads-commerce/conversions-api/deduplicate-pixel-and-server-events)。
 
-**Offy 广告诊断**：默认近7个上海日历日（最多保留30天/20,000条），排除明确标记的内部测试及 Shopify 测试订单。选择日期、全部/带广告ID/未记录ID流量、campaign_id/ad_id 后点击「应用筛选」，所有图表统一更新。事件类型、发送状态及漏斗阶段只筛下方明细，不改变上方统计。读取失败保留上次快照并提示；页面不会自动反复刷新。
+**Offy 广告诊断**默认显示最近 7 个上海日历日，排除明确标记的内部测试及 Shopify 测试订单。选择日期、来源、campaign_id 或 ad_id 后点击「应用筛选」更新图表。事件类型、发送状态及漏斗阶段只筛选下方明细。读取失败时保留上次快照并提示。
+
+明细最多保留滚动 30 天、全站 120,000 条。达到容量上限时，先归档较早且没有结账关联的普通浏览记录，保留有效期内的结账关联、订单证据和投递任务。没有可清理的浏览时放弃本次数据采集，购物仍可继续。如果后台提示明细可能不完整，先看保留起点和被清理的浏览数。缺记录的日子不能按零流量计算，提示也无法识别每一次未获许可或被浏览器拦截的访问。
+
+「全站匿名日汇总」按上海日期最多保留 365 天，只列出明细已过期的日期。数据仅包含页面浏览、商品浏览、加购和结账准备的非内部测试事件次数。它不记录访客、来源、订单号或金额，不跟随广告筛选，也不计入广告漏斗。旧记录已经删除的部分无法补回。
+
+排查 Shopify 落地丢失时，先确认营销链接保留参数，再核对同意状态和 Shopify 自己的浏览事件。主布局发布 `page_viewed`，普通商品详情与系列详情还会按真实 Shopify 数据发布 `product_viewed`、`collection_viewed`。只检查 `/__shopify/api/collect` 的返回码无法确认 Shopify 已接收浏览数据。参见 [Shopify 浏览事件与许可](https://shopify.dev/docs/storefronts/hydrogen/analytics)。
 
 上方四个行为数字为各阶段独立去重的浏览器数，旁列保留事件次数，按完整匹配范围聚合，和每页30条明细无关。每日趋势可切换访问、商品浏览、加购、结账准备，并在浏览器数/事件次数间切换；点击/聚焦日期点或展开「查看每日数值」读取具体值。每日去重不能相加为周期去重。
 
@@ -124,6 +130,6 @@ META_CATALOG_IDS='{"商品实际code":"Meta目录实际retailer-id"}'
 
 两个服务更新仍独立。上线本版前暂停旧 Meta worker，发布主站/后台后用 `python3 deploy/meta-worker.py start` 复用新主站镜像。后台更新会重启 KOL worker，使只读订单扫描生效。无论代码或配置变化，不在2核生产服务器并发编译。新增表是可加迁移，不修改订单和支付配置。
 
-紧急关闭：关闭 META_TRACKING_ENABLED/META_CAPI_ENABLED，独立更新主站读取配置，再停止 Meta worker；无需修改支付密钥。营销记录最多30天/约2万条，运行中的接收/消费驱动清理；全部停用时需要保留清理任务或由管理员处理保留期。真实凭据始终只存服务器 .env，不进入 Git、文档或截图。
+紧急关闭时，关闭 META_TRACKING_ENABLED 和 META_CAPI_ENABLED，独立更新主站读取配置，再停止 Meta worker。无需修改支付密钥。事件接收和队列消费驱动过期清理。全部停用时需要保留清理任务或由管理员处理保留期。真实凭据始终只存服务器 .env，不进入 Git、文档或截图。
 
 依据：[Shopify Meta 数据共享](https://help.shopify.com/en/manual/promoting-marketing/analyze-marketing/meta-data-sharing)、[Customer Privacy API](https://shopify.dev/docs/api/customer-privacy)、[Admin Order 字段](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Order)。

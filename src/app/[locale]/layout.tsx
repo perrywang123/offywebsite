@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { countryDecision } from "@/lib/geo";
 import { ShopifyTrackingScripts, ShopifyPageTracking } from "@/components/collabs/ShopifyTracking";
 import { CollabsLandingTracking } from "@/components/collabs/LandingTracking";
-import { collabsMode } from "@/server/collabs/mode";
+import { collabsMode, shopifyTrackingEnabled } from "@/server/collabs/mode";
 import { notFound } from "next/navigation";
 import type { Metadata, Viewport } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
@@ -76,8 +76,7 @@ export default async function LocaleLayout({
     getMarketCountries().catch(() => null),
   ]);
   const meta = metaConfig();
-  const tracking =
-    (collabsMode() || meta.enabled) && env.SHOPIFY_ANALYTICS_SHOP_ID && env.SHOPIFY_STORE_DOMAIN;
+  const tracking = shopifyTrackingEnabled(meta.enabled);
   const destination = countryDecision(await headers());
   const country = destination.country;
   const announcements = getPublishedHomeContent().announcements.filter((item) => item.enabled);

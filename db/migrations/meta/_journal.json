@@ -162,6 +162,13 @@
       "when": 1798070400000,
       "tag": "0022_about_content",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798387200000,
+      "tag": "0023_meta_daily_volumes",
+      "breakpoints": true
     }
   ]
 }

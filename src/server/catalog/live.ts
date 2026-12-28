@@ -176,6 +176,7 @@ export function toLiveDetail(code: string, data: ShopifyProductData): Product {
   return {
     ...toLiveProduct({ ...data, handle: code, image: null }, series, 0),
     shopifyProductId: data.productId,
+    ...(data.shopifyView ? { shopifyView: data.shopifyView } : {}),
     ...(data.collectionIds ? { shopifyCollectionIds: data.collectionIds } : {}),
     ...(data.toteGift ? { toteGift: data.toteGift } : {}),
     ...(data.estimatedDelivery ? { estimatedDelivery: data.estimatedDelivery } : {}),

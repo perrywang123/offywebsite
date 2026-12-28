@@ -2,6 +2,9 @@ import { publishedOrder } from "@/server/series-navigation/product-order";
 import { arrangeSeries } from "@/lib/catalog/series-product-order";
 import { priorityFacts } from "@/lib/catalog/product-priority";
 import { CommerceUnavailable } from "@/components/CommerceUnavailable";
+import { ShopifyPageTracking } from "@/components/collabs/ShopifyTracking";
+import { shopifyTrackingEnabled } from "@/server/collabs/mode";
+import { seriesMap } from "@/lib/catalog/series";
 import { catalogResult } from "@/server/catalog/result";
 import type { Metadata } from "next";
 import { pageMetadata, seriesSearchCopy } from "@/lib/seo/metadata";
@@ -100,6 +103,7 @@ export default async function SeriesPage({
   const name = locale === "zh" ? series.name.zh : series.name.en;
   const tagline = locale === "zh" ? series.tagline.zh : series.tagline.en;
   const looksCount = t("looksCount", { count: products.length });
+  const handle = series.shopifyHandle ?? seriesMap[series.slug]?.shopifyHandle;
   // 第 2 批 SEO:Home > Series > 系列名。系列名取上面渲染 h1 的同一个值。
   const breadcrumbLd = breadcrumbJsonLd(
     [
@@ -121,6 +125,14 @@ export default async function SeriesPage({
   return (
     <>
       <JsonLd data={breadcrumbLd} />
+      {series.shopifyCollectionId && handle && shopifyTrackingEnabled() && (
+        <ShopifyPageTracking
+          resource={{
+            path: publicPath(locale, `/collections/${series.slug}`),
+            collection: { id: series.shopifyCollectionId, handle },
+          }}
+        />
+      )}
       <CategoryTabs series={seriesList} active={slug} locale={locale} />
 
       <section className="bg-ink relative flex min-h-[62vh] items-end overflow-hidden">
