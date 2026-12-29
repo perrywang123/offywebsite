@@ -119,6 +119,7 @@ if a[:2]==['buildx','inspect']:
 if 'run' in a:
  sys.stdin.read()
  if os.environ.get('FAIL_BACKUP')=='1':sys.exit(2)
+if 'exec' in a and 'gift-reader' in a and os.environ.get('FAIL_GIFT')=='1':sys.exit(4)
 if 'exec' in a and 'admin' in a and os.environ.get('FAIL_WORKER')=='1':sys.exit(3)
 if a and a[0]=='exec' and any(v.startswith('buildx_buildkit_') for v in a):print(Path(json.loads(state.read_text())['config']).read_text())
 if 'up' in a and a[-1]=='app':Path(os.environ['CONFIG']).with_name('running-app.json').write_text(json.dumps(c['services']['app']['environment']))
@@ -181,6 +182,47 @@ const isImageBuild = (args: string[]) => args.includes("build") && !args.include
 // These are multi-process CLI integration tests, not five-second latency assertions.
 // Keep a bounded budget consistent with the Git re-exec cases below.
 describe("unified server deployment", { timeout: 15_000 }, () => {
+  it(
+    "checks configured promotions on activation and stops before app replacement on failure",
+    { timeout: 40_000 },
+    () => {
+      const f = setup(true);
+      try {
+        writeFileSync(join(f.dir, ".offy-runtime-gifts.local"), "e".repeat(64), { mode: 0o600 });
+        const r = f.run(["--storefront-only", "--kol"], {
+          OFFY_VERIFY_CURRENT_OFFERS: "1",
+          FAIL_GIFT: "1",
+        });
+        expect(r.status).not.toBe(0);
+        const calls = f.calls().map((c) => c.join(" "));
+        expect(calls.some((c) => c.includes("gift-reader.cjs --check --check-offers"))).toBe(true);
+        expect(calls.some((c) => /up .* (app|admin|kol-worker)$/.test(c))).toBe(false);
+        expect(r.stdout + r.stderr).not.toContain("e".repeat(64));
+      } finally {
+        rmSync(f.dir, { recursive: true });
+      }
+    },
+  );
+  it("verifies the reader before the storefront without changing admin or workers", () => {
+    const f = setup(true);
+    try {
+      writeFileSync(join(f.dir, ".offy-runtime-gifts.local"), "e".repeat(64), { mode: 0o600 });
+      const r = f.run(["--storefront-only", "--kol"]);
+      expect(r.status, r.stderr).toBe(0);
+      const calls = f.calls().map((c) => c.join(" "));
+      const position = (arg: string) => calls.findIndex((c) => c.endsWith(arg));
+      expect(position("up -d --no-build --no-deps gift-reader")).toBeGreaterThan(0);
+      expect(position("gift-reader.cjs --check")).toBeGreaterThan(
+        position("up -d --no-build --no-deps gift-reader"),
+      );
+      expect(position("up -d --no-build --no-deps app")).toBeGreaterThan(
+        position("gift-reader.cjs --check"),
+      );
+      expect(calls.some((c) => /up .* (admin|kol-worker)$/.test(c))).toBe(false);
+    } finally {
+      rmSync(f.dir, { recursive: true });
+    }
+  });
   it.each(["offy.service", "offy-website.service"])(
     "blocks competing legacy unit %s before even check-only can pass",
     (unit) => {

@@ -5,6 +5,7 @@ import {
   automaticGiftId,
   giftRuleSchema,
   giftRuleEndpoint,
+  independentGiftEndpoint,
   giftRulePath,
   giftRuleSignature,
   SWAN_QUEEN_GIFT_RULE_ID,
@@ -115,17 +116,27 @@ const rewardFields = /* GraphQL */ `
   variants(first: 1) { nodes { id availableForSale currentlyNotInStock } }
 `;
 
-export async function readInternalGiftRules(ids: string[]): Promise<GiftRule[]> {
-  const secret = env.KOL_WORKER_SECRET;
+function giftTransport() {
+  const independent = Boolean(env.OFFY_GIFT_READER_SECRET);
+  const secret = independent ? env.OFFY_GIFT_READER_SECRET : env.KOL_WORKER_SECRET;
   const endpoint = env.SHOPIFY_GIFT_RULES_URL;
-  if (!secret || !endpoint) return [];
-  const testEndpoint =
-    env.OFFY_INTEGRATION_TEST === "true" &&
-    env.NODE_ENV !== "production" &&
-    /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(new URL(endpoint).origin) &&
-    new URL(endpoint).pathname === giftRulePath;
-  if (endpoint !== giftRuleEndpoint && !testEndpoint) return [];
-
+  if (!secret || !endpoint) return;
+  const approved = independent ? independentGiftEndpoint : giftRuleEndpoint;
+  if (endpoint !== approved) {
+    if (env.OFFY_INTEGRATION_TEST !== "true" || env.NODE_ENV === "production") return;
+    const url = new URL(endpoint);
+    if (
+      !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(url.origin) ||
+      endpoint !== url.origin + giftRulePath
+    )
+      return;
+  }
+  return { secret, endpoint };
+}
+export async function readInternalGiftRules(ids: string[]): Promise<GiftRule[]> {
+  const transport = giftTransport();
+  if (!transport) return [];
+  const { secret, endpoint } = transport;
   const body = JSON.stringify(ids);
   const response = await fetch(endpoint, {
     method: "POST",
@@ -168,11 +179,7 @@ export async function fetchProductGiftOffers(
   fetchImpl: typeof fetch = fetch,
   readRules = readInternalGiftRules,
 ): Promise<ProductGiftData | null> {
-  if (
-    readRules === readInternalGiftRules &&
-    (!env.SHOPIFY_GIFT_RULES_URL || !env.KOL_WORKER_SECRET)
-  )
-    return null;
+  if (readRules === readInternalGiftRules && !giftTransport()) return null;
   const cc = normalizeCountry(country);
   try {
     const selection = selectionSchema.parse(

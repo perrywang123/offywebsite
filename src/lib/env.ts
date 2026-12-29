@@ -71,6 +71,10 @@ const envSchema = z.object({
   SHOPIFY_STOREFRONT_TOKEN: z.string().optional(),
   // Optional server-only Admin credentials; the application pair takes precedence.
   SHOPIFY_ADMIN_TOKEN: z.string().optional(),
+  OFFY_GIFT_READER_SECRET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().trim().min(32).optional(),
+  ),
   SHOPIFY_GIFT_RULES_URL: z.url().optional(),
   SHOPIFY_ADMIN_CLIENT_ID: z.string().trim().optional(),
   SHOPIFY_ADMIN_CLIENT_SECRET: z.string().trim().optional(),
@@ -111,6 +115,13 @@ const envSchema = z.object({
 
 export const env = envSchema
   .superRefine((value, ctx) => {
+    if (
+      value.OFFY_GIFT_READER_SECRET &&
+      [value.KOL_WORKER_SECRET, value.KOL_SIGNING_SECRET, value.KOL_INGRESS_SECRET].includes(
+        value.OFFY_GIFT_READER_SECRET,
+      )
+    )
+      ctx.addIssue({ code: "custom", message: "Gift reader requires a separate signing key" });
     if (
       value.NODE_ENV === "production" &&
       (value.OFFY_INTEGRATION_TEST === "true" ||

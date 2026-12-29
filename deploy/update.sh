@@ -48,6 +48,12 @@ if [ "$EXPLICIT_KOL" = 1 ]; then
  export KOL_ENABLED=true
  say 'KOL enabled for this command; settlement settings and private config unchanged'
 fi
+# A host-local credential opts the combined host in, independently of the admin role.
+export OFFY_GIFT_ROUTE="" OFFY_GIFT_READER_SECRET=""
+if [ -e "$ROOT/.offy-runtime-gifts.local" ]; then
+ OFFY_GIFT_READER_SECRET="$(python3 -c 'import os,stat,sys,re; p=sys.argv[1]; st=os.lstat(p); sys.exit(1) if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077 else None; s=open(p).read().strip(); sys.exit(1) if not re.fullmatch("[a-f0-9]{64}",s) else print(s)' "$ROOT/.offy-runtime-gifts.local")" || die 'invalid private gift configuration'
+ OFFY_GIFT_ROUTE=http://gift-reader:3000/api/internal/shopify/gift-rules
+fi
 docker compose version >/dev/null 2>&1 || die 'Docker Compose plugin is unavailable'
 docker info >/dev/null 2>&1 || die 'Docker daemon is not running or inaccessible'
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$ROOT/docker-compose.prod.yml")
@@ -155,6 +161,18 @@ wait_health(){
  [ "$healthy" = 1 ] || die "application health timed out on loopback $port; inspect logs"
 }
 if [ "$ADMIN_ONLY" = 0 ]; then
+ if [ -n "$OFFY_GIFT_READER_SECRET" ]; then
+  say 'Starting private live gift reader before storefront'
+  "${COMPOSE[@]}" --profile kol up -d --no-build --no-deps gift-reader
+  gift_ready=0
+  GIFT_CHECK=()
+  if [ "${OFFY_VERIFY_CURRENT_OFFERS:-0}" = 1 ]; then GIFT_CHECK=(--check-offers); fi
+  for i in 1 2 3; do
+   if "${COMPOSE[@]}" --profile kol exec -T gift-reader node scripts/gift-reader.cjs --check ${GIFT_CHECK[@]+"${GIFT_CHECK[@]}"}; then gift_ready=1; break; fi
+   sleep 2
+  done
+  [ "$gift_ready" = 1 ] || die 'signed live gift checks failed; storefront not replaced'
+ fi
  say 'Starting storefront (normal migration and owner bootstrap entrypoint)'
  "${COMPOSE[@]}" up -d --no-build --no-deps app
  wait_health 3000

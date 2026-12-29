@@ -55,7 +55,8 @@ services:
       SHOPIFY_STORE_DOMAIN: "${SHOPIFY_STORE_DOMAIN:-}"
       SHOPIFY_STOREFRONT_TOKEN: "${SHOPIFY_STOREFRONT_TOKEN:-}"
       SHOPIFY_ADMIN_TOKEN: "${SHOPIFY_ADMIN_TOKEN:-}"
-      SHOPIFY_GIFT_RULES_URL: http://admin:3000/api/internal/shopify/gift-rules
+      SHOPIFY_GIFT_RULES_URL: "${OFFY_GIFT_ROUTE:-http://admin:3000/api/internal/shopify/gift-rules}"
+      OFFY_GIFT_READER_SECRET: "${OFFY_GIFT_READER_SECRET:-}"
       SHOPIFY_API_VERSION: "${SHOPIFY_API_VERSION:-2026-07}"
       SHOPIFY_MARKET_COUNTRY: "${SHOPIFY_MARKET_COUNTRY:-US}"
       GEO_TRUSTED_COUNTRY_HEADER: "${GEO_TRUSTED_COUNTRY_HEADER:-}"
@@ -100,10 +101,33 @@ services:
     # Admin application secrets are runtime-only; never inherited by app or build args.
     environment:
       <<: *offy-runtime-env
+      OFFY_GIFT_READER_SECRET: ""
+      SHOPIFY_GIFT_RULES_URL: http://admin:3000/api/internal/shopify/gift-rules
       SHOPIFY_ADMIN_CLIENT_ID: "${SHOPIFY_ADMIN_CLIENT_ID:-}"
       SHOPIFY_ADMIN_CLIENT_SECRET: "${SHOPIFY_ADMIN_CLIENT_SECRET:-}"
     ports:
       - "127.0.0.1:3001:3000"
+
+  gift-reader:
+    profiles: [kol]
+    image: offy-app:local
+    pull_policy: never
+    restart: unless-stopped
+    entrypoint: ["node", "scripts/gift-reader.cjs", "--private-container"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.5
+    environment:
+      NODE_ENV: production
+      SHOPIFY_STORE_DOMAIN: "${SHOPIFY_STORE_DOMAIN:-}"
+      SHOPIFY_API_VERSION: "${SHOPIFY_API_VERSION:-2026-07}"
+      SHOPIFY_ADMIN_TOKEN: "${SHOPIFY_ADMIN_TOKEN:-}"
+      SHOPIFY_ADMIN_CLIENT_ID: "${SHOPIFY_ADMIN_CLIENT_ID:-}"
+      SHOPIFY_ADMIN_CLIENT_SECRET: "${SHOPIFY_ADMIN_CLIENT_SECRET:-}"
+      OFFY_GIFT_READER_SECRET: "${OFFY_GIFT_READER_SECRET:-}"
 
   meta-worker:
     profiles: [meta]

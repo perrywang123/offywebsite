@@ -46,6 +46,7 @@ ENV SITE_URL=$SITE_URL \
 # The mandatory lint gate finishes before Next.js starts; only duplicate lint is
 # disabled inside Next.js. The build runner prints phase timing/progress.
 RUN pnpm build
+RUN pnpm exec esbuild scripts/gift-reader.ts --platform=node --bundle --target=node22 --outfile=/gift-reader.cjs
 # `next build` traces only what the server entrypoint reaches, so drizzle-orm —
 # imported by db/migrate.mjs, which CMD runs before the server — is missing from
 # the standalone output. Stage a dereferenced copy for the runner to drop in.
@@ -81,6 +82,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/scripts/lib/kol-admin-policy.mjs 
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/kol-worker.mjs ./scripts/kol-worker.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/meta-worker.mjs ./scripts/meta-worker.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/kol-deployment-check.mjs ./scripts/kol-deployment-check.mjs
+
+COPY --from=builder --chown=nextjs:nodejs /gift-reader.cjs ./scripts/gift-reader.cjs
 
 USER nextjs
 EXPOSE 3000
