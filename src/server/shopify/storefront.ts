@@ -1,8 +1,20 @@
 import { z } from "zod";
 import { env, shopifyOrigin } from "../../lib/env";
 
+type CatalogFailure =
+  | "config"
+  | "network"
+  | "timeout"
+  | "http_5xx"
+  | "retry_after"
+  | "throttled"
+  | "http"
+  | "graphql"
+  | "invalid"
+  | "missing";
+
 export class CatalogUnavailableError extends Error {
-  constructor() {
+  constructor(readonly reason: CatalogFailure = "invalid") {
     super("catalog_unavailable");
     this.name = "CatalogUnavailableError";
   }
@@ -10,7 +22,7 @@ export class CatalogUnavailableError extends Error {
 
 export class ShopifyCollectionNotFoundError extends CatalogUnavailableError {
   constructor() {
-    super();
+    super("missing");
     this.name = "ShopifyCollectionNotFoundError";
   }
 }
@@ -26,11 +38,14 @@ export async function storefrontRequest(
   query: string,
   variables: Record<string, unknown>,
   fetchImpl: typeof fetch,
+  timeoutMs = 5000,
 ): Promise<unknown> {
+  let reading = false;
   try {
     if (fetchImpl === fetch && (!env.SHOPIFY_STORE_DOMAIN || !env.SHOPIFY_STOREFRONT_TOKEN)) {
-      throw new CatalogUnavailableError();
+      throw new CatalogUnavailableError("config");
     }
+    reading = true;
     const res = await fetchImpl(
       `${shopifyOrigin()}/api/${env.SHOPIFY_API_VERSION}/graphql.json?ck=${key}`,
       {
@@ -41,21 +56,28 @@ export async function storefrontRequest(
         },
         body: JSON.stringify({ query, variables }),
         cache: "no-store",
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
-    if (!res.ok) throw new CatalogUnavailableError();
+    if (!res.ok) {
+      if (res.status === 429) throw new CatalogUnavailableError("throttled");
+      if (res.headers?.has("retry-after")) throw new CatalogUnavailableError("retry_after");
+      if ([500, 502, 503, 504].includes(res.status)) throw new CatalogUnavailableError("http_5xx");
+      throw new CatalogUnavailableError("http");
+    }
+    const body: unknown = await res.json();
+    reading = false;
     const envelope = z
-      .object({ data: z.unknown(), errors: z.array(z.unknown()).optional() })
-      .parse(await res.json());
-    if (envelope.errors?.length || !envelope.data) throw new CatalogUnavailableError();
+      .object({ data: z.unknown().optional(), errors: z.array(z.unknown()).optional() })
+      .parse(body);
+    if (envelope.errors?.length) throw new CatalogUnavailableError("graphql");
+    if (!envelope.data) throw new CatalogUnavailableError();
     return envelope.data;
   } catch (error) {
-    if (env.NODE_ENV === "development")
-      console.warn("Shopify read unavailable", {
-        query: key,
-        error: error instanceof Error ? error.name : "unknown",
-      });
+    if (error instanceof CatalogUnavailableError) throw error;
+    if (reading && error instanceof Error && error.name === "TimeoutError")
+      throw new CatalogUnavailableError("timeout");
+    if (reading && error instanceof TypeError) throw new CatalogUnavailableError("network");
     throw new CatalogUnavailableError();
   }
 }

@@ -141,7 +141,7 @@ volumes:
 # Select an ACTIVE site config explicitly before allowing the deploy script to replace it.
 x-offy-deploy:
   build_cpus: "${DEPLOY_BUILD_CPUS:-1}"
-  build_memory_mb: "${DEPLOY_BUILD_MEMORY_MB:-1536}"
+  build_memory_mb: "${DEPLOY_BUILD_MEMORY_MB:-auto}"
   nginx_config: "${DEPLOY_NGINX_CONFIG:-}"
   site_tls_certificate: "${DEPLOY_SITE_TLS_CERTIFICATE:-}"
   site_tls_key: "${DEPLOY_SITE_TLS_KEY:-}"

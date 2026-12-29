@@ -205,7 +205,9 @@ tail -f /root/offywebsite/.deploy-logs/latest-build.log
 
 2026-11-07 排查发现服务器遗留 `offy-website.service` 会先运行宿主机 `npm run build`，失败后自动重试，绕过 Docker 构建配额。发布脚本现在在只读检查与正式发布入口同时拦截 `offy.service`、`offy-website.service` 的运行中、启动中和启用自启状态；报出具体服务名，不自动停止服务。确认线上由 Docker 提供后，管理员可以停用遗留服务。失败且已禁用的历史单元不阻塞发布。
 
-构建器默认硬限制 **1536 MiB 内存**，memory-plus-swap 与内存上限相等，不允许构建器额外使用 Swap。Linux 启动构建前要求 `MemAvailable` 至少达到构建额度加 512 MiB；不足则停止。超出构建器预算可以导致构建失败，不会通过解除限制或重启主站来继续。内存预算不是构建成功保证，也不能约束 Docker daemon 镜像导入、其他程序或未来流量峰值。
+构建器默认按 Docker 引擎报告的总内存选择硬上限。总内存至少 7,168 MiB 时使用 3,072 MiB，其他情况使用 1,536 MiB。显式指定的数值优先。内存与 memory-plus-swap 上限相等，不允许构建器额外使用 Swap。Linux 开始构建前，`MemAvailable` 至少应达到构建额度加 512 MiB。余量不足则停止，建议使用已核验的 `--prebuilt` 镜像。构建器额度无法限制镜像导入、其他程序或业务峰值。
+
+生产机优先使用预构建镜像。单实例 Compose 容器替换期间可能短暂返回 502。安排独立变更窗口并检查切换前后健康与商品接口，避开双机共存观察。不得通过解除资源上限或重启业务服务来重试失败的构建。
 
 现有发布命令默认使用项目专属的 `docker-container` BuildKit 构建器。主站与后台的所有构建步骤合计使用 **1 CPU 的计算额度**，不是每个服务各1 CPU；OCI构建并行度为1。额度通过构建器容器的 CFS `cpu-period=100000` / `cpu-quota=100000` 实施，不在业务服务上添加 `cpus`，也不把相对权重 `cpu-shares` 当作硬上限。两核服务器上，它限制构建器的长期平均CPU预算约为总量一半，不绑定某个固定核心；系统总占用仍包含线上服务、Docker daemon镜像加载和其他进程。
 
@@ -213,11 +215,11 @@ tail -f /root/offywebsite/.deploy-logs/latest-build.log
 
 ```dotenv
 DEPLOY_BUILD_CPUS=1
-DEPLOY_BUILD_MEMORY_MB=1536
+DEPLOY_BUILD_MEMORY_MB=auto
 # 更低额度示例：DEPLOY_BUILD_CPUS=0.5
 ```
 
-CPU允许0.1–64、最多两位小数，内存允许512–16384 MiB整数；这些是发布工具设置，不进入应用或客户端。builder名称包含项目路径、Docker context、CPU/内存额度和构建器配置的摘要；同一设置下重复发布复用原缓存，不修改用户的全局默认 builder。新额度/配置会创建对应新builder，不删除旧缓存或其他项目资源。首次部署需要下载官方 `moby/buildkit` 镜像并建立独立缓存，构建可能更慢；稳定后可复用该缓存。
+CPU允许0.1–64、最多两位小数，内存允许 `auto` 或 512–16384 MiB 整数；这些是发布工具设置，不进入应用或客户端。builder名称包含项目路径、Docker context、CPU/内存额度和构建器配置的摘要；同一设置下重复发布复用原缓存，不修改用户的全局默认 builder。新额度/配置会创建对应新builder，不删除旧缓存或其他项目资源。首次部署需要下载官方 `moby/buildkit` 镜像并建立独立缓存，构建可能更慢；稳定后可复用该缓存。
 
 `--check` 只读检查旧服务、可用内存、插件、内核配额支持和已有builder声明，不创建/启动builder。正式发布在构建前引导专属builder，核对 driver、声明与实际容器的CPU/内存/Swap配额、单任务并行配置；不支持或漂移就停止，绝不回退到无限制构建。`default-load=true` 将构建结果载入本机镜像仓库，继续使用原来的备份/启动流程。
 

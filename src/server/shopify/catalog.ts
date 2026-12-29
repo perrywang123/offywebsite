@@ -19,6 +19,7 @@ import {
   storefrontRequest,
   validated,
 } from "./storefront";
+import { catalogPage } from "./bag-catalog-read";
 import { createShortTtlCache } from "./ttl-cache";
 
 // Collection identity, copy and cover only. Product connections always go to Shopify.
@@ -130,7 +131,7 @@ export async function connection<T>(
     const data: { nodes: T[]; pageInfo: z.infer<typeof pageInfoSchema> } = validated(
       shape,
       read(
-        await storefrontRequest(
+        await catalogPage(
           encodeURIComponent(`${key}:${after ?? ""}`),
           query,
           { ...variables, after },

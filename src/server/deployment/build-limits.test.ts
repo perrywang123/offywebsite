@@ -28,7 +28,7 @@ a=sys.argv[1:];root=Path(os.environ['BUILD_FIXTURE']);state=root/'builder.json'
 with (root/'calls').open('a') as f:f.write(json.dumps(a)+'\\n')
 if a[:2]==['buildx','version']:print('github.com/docker/buildx v'+('0.13.0' if os.environ.get('OLD_BUILDX') else '0.38.0'))
 elif a[:2]==['context','show']:print('isolated-test')
-elif a and a[0]=='info':print(json.dumps({'CpuCfsPeriod':True,'CpuCfsQuota':not bool(os.environ.get('NO_QUOTA')),'MemoryLimit':not bool(os.environ.get('NO_MEMORY')),'SwapLimit':True}))
+elif a and a[0]=='info':print(json.dumps({'MemTotal':int(os.environ.get('ENGINE_BYTES',0)),'CpuCfsPeriod':True,'CpuCfsQuota':not bool(os.environ.get('NO_QUOTA')),'MemoryLimit':not bool(os.environ.get('NO_MEMORY')),'SwapLimit':True}))
 elif a[:2]==['compose','build'] and '--help' in a:print('build options '+('' if os.environ.get('OLD_COMPOSE') else '--builder string'))
 elif a[:2]==['buildx','create']:
  name=a[a.index('--name')+1];opts=[a[i+1] for i,v in enumerate(a) if v=='--driver-opt']
@@ -82,6 +82,30 @@ else:sys.exit('unexpected isolated Docker invocation')
   };
 }
 describe("isolated build CPU budget", () => {
+  it("sizes the automatic cap by Docker RAM without overriding a smaller explicit limit", () => {
+    const f = fixture();
+    try {
+      for (const [total, expected] of [
+        [4096, 1536],
+        [7167, 1536],
+        [7168, 3072],
+        [7681, 3072],
+      ]) {
+        const r = f.run(true, { ENGINE_BYTES: String(total * 1048576) });
+        expect(r.status, r.stderr).toBe(0);
+        expect(f.result().memory_mb).toBe(expected);
+      }
+      writeFileSync(
+        join(f.dir, "config.json"),
+        JSON.stringify({ "x-offy-deploy": { build_memory_mb: "1024" } }),
+      );
+      expect(f.run(true, { ENGINE_BYTES: "8054697984" }).status).toBe(0);
+      expect(f.result().memory_mb).toBe(1024);
+      expect(f.calls().flat()).not.toContain("create");
+    } finally {
+      rmSync(f.dir, { recursive: true });
+    }
+  });
   it("check-only validates capabilities and plans one CPU without creating or bootstrapping a builder", () => {
     const f = fixture();
     try {

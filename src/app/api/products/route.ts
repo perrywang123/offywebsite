@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withBagCatalogReads } from "@/server/shopify/bag-catalog-read";
 import { pickCountry } from "@/lib/geo";
 import { getLiveProducts, getLiveSeriesList } from "@/server/catalog/live";
 
@@ -22,7 +23,9 @@ export async function GET(request: Request) {
         { error: "destination_changed" },
         { status: 409, headers: { "Cache-Control": "no-store" } },
       );
-    const [products, series] = await Promise.all([getLiveProducts(country), getLiveSeriesList()]);
+    const [products, series] = await withBagCatalogReads(request.signal, () =>
+      Promise.all([getLiveProducts(country), getLiveSeriesList()]),
+    );
     return NextResponse.json(
       {
         products: products

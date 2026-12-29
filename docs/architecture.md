@@ -48,6 +48,8 @@ Shopify 商品/系列 fetch 为 no-store、5s超时；商业页面与共享布�
 
 ## 购物袋和结算
 
+购物袋读取 `GET /api/products` 时，同一请求的系列和商品分页共用一次额外读取机会。在 8 秒预算内，网络故障、超时或 500、502、503、504 可仅重读失败的那一页。收到限流、`Retry-After`、权限错误、GraphQL 错误或商品格式错误时不重试。最终失败仍返回 503 与 `no-store`，不返回部分结果或旧价格。诊断仅记错误类别和重试标记。单品、Feed 和创建结账不启用这套重试。
+
 CartProvider挂载、抽屉打开、加购、页面恢复可见和结算准备时重新验证。API目录外的本地code直查详情，明确404才删除；任何行未验证则保留记录、隐藏全部商品事实/小计/结算并显示重试。只存offy.cart.v1的code/quantity，合并并限制1–99。请求世代号防止旧响应覆盖用户加购/清袋，存储不可用时仍支持当前会话。
 
 useCheckoutRedirect固定shopify，先登记匿名诊断尝试，再重新验证目录并请求服务端结算；pending与同步ref防重复。4xx指名商品；网络/5xx/无URL原地显示可重试提示，不再自动跳/checkout。保留/checkout用于旧回调和直接访问，其表单仍固定Shopify，provider不使用该email/shipping输入。
@@ -94,6 +96,6 @@ admin为独立root layout，逐请求入口校验，API再验证管理员session
 
 部署复用 `deploy/update.sh` 的配置/锁/备份/检查流水线。`deploy/update-storefront.sh --kol` 仅构建/替换app、检查3000健康，保留admin/worker和Nginx；`deploy/update-admin.sh` 仅构建/替换admin和worker，保留app。两者自动从同一Git上游fast-forward，重载后保留范围；首次KOL启用可先主站后后台分次发布。整套入口 `deploy/update.sh --kol` 仍顺序启动两个应用。worker调用admin内部接口；独立更新检查运行中另一端的共享设置与真实数据卷，不兼容schema/共用配置变更需协调升级。代码仍为一个Next.js应用，每个选中镜像编译同一工程。`x-offy-deploy` 是宿主侧代理元数据，DEPLOY_*不传应用/浏览器。详见 [部署](deployment.md)。
 
-镜像构建通过 `deploy/build-limits.py` 准备项目专属 BuildKit `docker-container` builder，默认1 CPU、1536 MiB硬内存上限、无构建器Swap，单任务并行；Linux还要求512 MiB额外可用内存。脚本核验Buildx/Compose/内核能力及实际构建器配额，失败不使用无限制替代；不更改运行中的 app/admin/worker 资源设置。发布前拦截运行中或启用的旧 `offy` / `offy-website` systemd服务，避免宿主机构建绕过配额。Git部署将commit写入镜像OCI revision标签。构建器缓存独立持久保留，具体边界见部署手册。
+镜像构建通过 `deploy/build-limits.py` 准备项目专属 BuildKit `docker-container` builder，默认 1 CPU，Docker 总内存至少 7,168 MiB 时默认上限 3,072 MiB，否则 1,536 MiB。构建器无额外 Swap，单任务并行。Linux 还要求 512 MiB 额外可用内存。脚本核验Buildx/Compose/内核能力及实际构建器配额，失败不使用无限制替代；不更改运行中的 app/admin/worker 资源设置。发布前拦截运行中或启用的旧 `offy` / `offy-website` systemd服务，避免宿主机构建绕过配额。Git部署将commit写入镜像OCI revision标签。构建器缓存独立持久保留，具体边界见部署手册。
 
 `pnpm build` 经 `scripts/build.mjs` 先完成lint，再运行保留类型检查的Next.js生产构建，仅关闭重复lint。阶段耗时、退出状态与30秒进度进入构建输出；真实部署以plain模式将Docker构建输出保存到服务器私密 `.deploy-logs/`。日志与最新记录引用排除出Git、Docker上下文及源码交付；独立发布范围、CPU配额、私密配置和数据库流程不变。

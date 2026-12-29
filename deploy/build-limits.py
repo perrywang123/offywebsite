@@ -42,8 +42,13 @@ def cpu_budget(config):
     return format(cpus.normalize(), "f"), int(cpus * 100000)
 
 
-def memory_budget(config):
-    value = str(config.get("x-offy-deploy", {}).get("build_memory_mb", "1536")).strip()
+def memory_budget(config, engine_bytes=0):
+    value = str(config.get("x-offy-deploy", {}).get("build_memory_mb", "auto")).strip()
+    if value == "auto":
+        # The 8 GB production engine reports about 7.5 GiB. Its 1536 MiB
+        # builder was OOM-killed during compilation on consecutive releases.
+        large = isinstance(engine_bytes, int) and engine_bytes >= 7168 * 1048576
+        value = "3072" if large else "1536"
     need(re.fullmatch(r"[1-9]\d{2,4}", value) is not None, "DEPLOY_BUILD_MEMORY_MB must be an integer from 512 to 16384 MiB")
     mib = int(value)
     need(512 <= mib <= 16384, "DEPLOY_BUILD_MEMORY_MB must be between 512 and 16384 MiB")
@@ -59,7 +64,7 @@ def require_headroom(memory, meminfo=None):
     match = re.search(r"^MemAvailable:\s+(\d+)\s+kB\s*$", meminfo, re.M)
     need(match is not None, "cannot determine available Linux host memory")
     available = int(match.group(1)) * 1024
-    need(available >= memory + 512 * 1048576, "insufficient host memory: need builder budget plus 512 MiB available reserve; no build started")
+    need(available >= memory + 512 * 1048576, "insufficient host memory: need builder budget plus 512 MiB available reserve; no build started. Use a verified --prebuilt image.")
 
 
 def declared_builder(raw, name, quota, memory):
@@ -94,12 +99,12 @@ def main():
     try:
         config = json.loads(args.config.read_text())
         cpus, quota = cpu_budget(config)
-        memory_mb, memory = memory_budget(config)
+        info = {key.lower(): value for key, value in json.loads(docker("info", "--format", "{{json .}}")).items()}
+        memory_mb, memory = memory_budget(config, info.get("memtotal"))
         require_headroom(memory)
         version = re.search(r"\bv(\d+)\.(\d+)\.(\d+)", docker("buildx", "version"))
         need(version and tuple(map(int, version.groups())) >= (0, 14, 0), "Docker Buildx >= 0.14.0 is required for automatic local image loading")
         need("--builder" in docker("compose", "build", "--help"), "Docker Compose build must support --builder")
-        info = {key.lower(): value for key, value in json.loads(docker("info", "--format", "{{json .}}")).items()}
         need(info.get("cpucfsquota") is True and info.get("cpucfsperiod") is True, "Docker engine/kernel does not report CPU CFS quota and period support")
         need(info.get("memorylimit") is True and info.get("swaplimit") is True, "Docker engine/kernel does not report memory and swap limit support")
         root = args.root.resolve()
