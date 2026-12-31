@@ -117,7 +117,7 @@ The authenticated admin SHALL expose daily event/browser trends, independent sta
 
 ### Requirement: Bounded browser observation retry
 
-Consented browser observations SHALL use at most 50 in-memory jobs with concurrency at most two, three attempts per job and a 60-second lifetime. Network failures, timeouts, 429 and 5xx MAY retry with the same event ID, occurrence time and body; other 4xx SHALL terminate. Pixel emission SHALL occur only once per observed action. Withdrawal, disabled tracking, expired context or changed browser identity SHALL cancel pending work. No retry SHALL block shopping or replay pre-consent actions.
+Consented browser observations SHALL use at most 50 in-memory jobs with normal concurrency at most two, three attempts per job and a 60-second lifetime. Network failures, timeouts, 429 and 5xx MAY retry with the same event ID, occurrence time and body; other 4xx SHALL terminate. Pixel emission SHALL occur only once per observed action. Withdrawal, disabled tracking, expired context or changed browser identity SHALL cancel pending work. No retry SHALL block shopping or replay pre-consent actions.
 
 #### Scenario: Lost ingestion response
 
@@ -128,6 +128,12 @@ Consented browser observations SHALL use at most 50 in-memory jobs with concurre
 
 - **WHEN** permission is withdrawn or a queued observation no longer belongs to the active browser context
 - **THEN** queued retries are canceled and in-flight transport is aborted where possible without creating a replacement identity.
+
+#### Scenario: Leaving with unstarted cart observations
+
+- **WHEN** a document becomes hidden or receives pagehide with pending work
+- **THEN** a best-effort first-party keepalive flush MAY exceed the ordinary two active requests only for never-started, fresh, consented AddToCart observations, with a maximum of six extra in-flight requests and a 32 KiB combined body budget
+- **AND** do not force retries, start duplicates on repeated lifecycle notifications, persist jobs, or replay the Pixel
 
 ### Requirement: Internal observations remain local
 
@@ -245,3 +251,286 @@ Offy SHALL allow only AddToCart through its server delivery boundary and prevent
 
 - **WHEN** a queued job or decoded payload requests Purchase, InitiateCheckout or an unexpected event
 - **THEN** no request for that event reaches Meta and active valid AddToCart jobs keep their own matching event IDs.
+
+### Requirement: Three-source advertising comparison
+
+The authenticated administrator SHALL be able to explicitly read a bounded Shanghai calendar period of OFFY events and independent Shopify orders created in that period, alongside Meta account reporting. The report SHALL disclose time basis, account scope, partial retention, and failures. It SHALL exclude tests, unpaid and cancelled orders, keep refunds and currencies separate, and never infer Meta order identities from aggregate counts.
+
+#### Scenario: Attribution evidence is incomplete
+
+- **WHEN** an eligible paid order has no signed checkout, lacks a credible paid Meta source, has conflicting ad identifiers, or is absent from the supplied ad report
+- **THEN** the reason remains visible with the order number, separate from unambiguous matches. No proportional allocation or personal details are included.
+
+#### Scenario: One source is unavailable
+
+- **WHEN** a platform is unconfigured, fails, or returns an incomplete page sequence
+- **THEN** that source is marked unavailable without representing a partial total as zero. The remaining independent evidence stays usable.
+
+### Requirement: Read-only Meta inputs and boundaries
+
+The service SHALL use only the configured ad account and a dedicated credential for bounded Insights GET requests. An operator MAY supply an ad-level CSV locally in the browser with explicit period, currency and attribution context. Advertising identifiers SHALL remain strings. Overlapping totals, unknown metric types and incompatible time scopes SHALL NOT silently contribute to the same comparison. Only the website purchase metric can form a website comparison.
+
+#### Scenario: Operator compares a platform report
+
+- **WHEN** a valid website report matches the selected period and reporting time zone
+- **THEN** spend, impressions, link clicks, website purchases and the signed-order comparison are displayed without combining channels or claiming the difference is lost orders.
+
+#### Scenario: Isolation
+
+- **WHEN** the ordinary dashboard loads or checkout is used
+- **THEN** comparison requests do not run. The CSV never leaves the browser and credentials, raw URLs, customer details and checkout references never appear in the response.
+
+### Requirement: Bounded read-only comparison inputs
+
+Every Shopify comparison page SHALL use the same quoted UTC start (inclusive) and end (exclusive) derived from the selected Shanghai dates. The CSV reader SHALL recognize the supported Chinese and English ad headers without guessing a website metric or weakening account and reporting time confirmation.
+
+#### Scenario: Order spans the Shanghai day boundary
+
+- **WHEN** the interval covers multiple pages
+- **THEN** every page uses both quoted UTC timestamps, and a returned order outside the interval makes the Shopify comparison unavailable.
+
+#### Scenario: Ads Manager exports Chinese columns
+
+- **WHEN** the operator selects a Simplified Chinese ad-level export with 购物次数 and no website purchases column
+- **THEN** preserve the ad identifiers and original currency, treat the metric as total purchases only, and leave the website purchase difference unset. Reject aliased duplicate columns, repeated ads and mixed accounts.
+
+### Requirement: Independent seven-day website comparison
+
+An explicit authenticated comparison SHALL keep the original Meta website purchase metric and request a separate seven-day click-only website metric for the same ad IDs, period and conversion time. It SHALL NOT infer seven-day counts from other action aliases, a combined attribution window, total purchases, or a partial or failed response.
+
+#### Scenario: Distinct definitions
+
+- **WHEN** both reports are complete for the same ads
+- **THEN** the administrator can see both, and the primary difference uses only the seven-day click-only metric and verified, in-window local evidence. The historic label comparison remains separately identified.
+
+#### Scenario: Missing seven-day evidence
+
+- **WHEN** one metric, an ad, a page, a reliable click timestamp or a source is unavailable
+- **THEN** the corresponding comparison is marked incomplete or unavailable, without zero-filling a missing report, estimating dates, or discarding the independent original report.
+
+### Requirement: Bounded paid-click evidence
+
+While marketing permission is granted, the storefront SHALL keep the first and latest paid ad ID and click time within the current bounded tracking context. A click must have a paid source, one unambiguous ad ID and a contemporaneous click marker on the same arrival. It SHALL NOT combine old labels with a new click, redate the same click on navigation, silently change ad ownership, or restore previously withdrawn tracking. The server SHALL restrict touchpoint evidence to allowed fields, valid ordering and plausible times. Only authorized reports may expose the reduced evidence.
+
+#### Scenario: Multiple ads or an old label
+
+- **WHEN** different paid ads precede an order, the most recent source is ambiguous, or a historical checkout only has a retained label
+- **THEN** the report identifies the available evidence separately and excludes ambiguous or undated cases from confirmed seven-day matches. A click more than seven days before order creation is excluded.
+
+#### Scenario: Checkout continuity
+
+- **WHEN** permission is missing or revoked, storage fails or optional metadata is malformed
+- **THEN** shopping and checkout remain available, no unauthorized tracking is added and no extra Purchase event is sent.
+
+### Requirement: Read-only URL and checkout diagnosis
+
+The operator SHALL be able to review the ad IDs and destination parameter status from a read-only configuration export and to distinguish missing checkout references, unverified linkage, missing retained events and verified linkage independently of marketing attribution. No report SHALL include customer identity, raw landing URLs, real click identifier values, credentials or signed checkout references.
+
+#### Scenario: Incomplete exports
+
+- **WHEN** a creative lacks a visible destination, omits required labels, repeats conflicting values, references another ad, or is absent from the export
+- **THEN** operators can distinguish those states and do not assume that every blank field is a broken live link.
+
+#### Scenario: Unlinked orders
+
+- **WHEN** a paid order lacks a verified checkout association
+- **THEN** show only observed evidence and its limitations. Never fabricate consent or infer order ownership from amount, time or name alone.
+
+#### Scenario: Signed reference with no retained event
+
+- **WHEN** a unique reference has no order proof after the ordinary key-only read
+- **THEN** a bounded read-only lookup may verify only these references with an already existing key. It must not create a key, persist values, infer a paid link or recover deleted tracking. Failed supplemental reads must keep the primary report available.
+
+#### Scenario: Explicit metric in a results export
+
+- **WHEN** a CSV includes the exact offsite website purchase indicator and a distinct seven-day click results column
+- **THEN** the explicit row count is available separately. Other metrics and empty rows stay unknown. A partial selection never becomes a full-account total or a computed gap.
+
+### Requirement: Paid checkout attribution with explicit SiteLink evidence
+
+OFFY SHALL preserve the raw source and classify only an exact case-insensitive facebook-SiteLink value as Facebook SiteLink. A paid order match SHALL require a verified checkout, an allowed Meta source, paid or paid_social medium, one coherent numeric ad number from ad_id or utm_content and a click marker on the same checkout observation, plus membership in the selected ad report. Conflicting evidence MUST prevent a match.
+
+#### Scenario: Valid historical SiteLink observation
+
+- **WHEN** an eligible order has a verified checkout with facebook-SiteLink, a paid medium, matching IDs and a retained click flag but no click date
+- **THEN** the matching report line receives one order association with a separate SiteLink classification and no confirmed seven-day click
+
+#### Scenario: Partial, mixed or conflicting signals
+
+- **WHEN** a lookalike source, missing required evidence, ambiguous click, conflicting ad IDs or unverified checkout would otherwise match an ad
+- **THEN** OFFY does not credit the order, combine markers across observations, substitute a Shopify visit, or infer an ad from a campaign, name or amount
+
+#### Scenario: New arrival cannot borrow a previous click
+
+- **WHEN** a new unmarked paid label, repeated tracking parameter or incompatible marker arrives after an earlier paid visit
+- **THEN** OFFY does not associate the new labels using a stale marker and does not interrupt checkout
+
+### Requirement: Reviewable paid evidence diagnostics
+
+The authorized comparison SHALL separately count SiteLink observations and missing or unusable tracking parameters by distinct verified order and support inspecting affected rows without exposing raw landing links, click markers or customer details.
+
+#### Scenario: Evidence is partial or repeated
+
+- **WHEN** linked checkout observations have missing source, medium, ad number or click evidence, or include SiteLink
+- **THEN** each applicable category counts the order only once, independent of its match result, and orders with no Meta signals do not inflate missing parameter counts
+
+### Requirement: Live read-only comparison on opening
+
+An authenticated operator opening the comparison SHALL request all available sources for the applied Shanghai interval without uploading a file. While visible the report SHALL periodically refresh, allow retry, and discard responses for stale dates. The ordinary closed dashboard and shopping flows SHALL NOT start these reads. Account-level results, verified checkout observations and click-window confirmations SHALL remain separate. Missing or stale evidence MUST NOT become an inferred match, a zero total or a live result.
+
+#### Scenario: Date changes or unavailable source
+
+- **WHEN** a different interval is applied while open, an old response arrives, or an upstream fails
+- **THEN** only current successful inputs are shown with source status and missing comparisons are explicitly unavailable.
+
+#### Scenario: Optional overrides
+
+- **WHEN** a user chooses an export
+- **THEN** its source is explicit and the file stays in the browser. Removing it restores the available API view.
+
+### Requirement: Account-scoped automatic creative diagnostics
+
+A dedicated Meta grant SHALL be checked for ads_read and absence of extra privileges except public_profile. The server SHALL use bounded GETs to the configured account for reported ads and inspect returned destinations, carousel and dynamic URLs, and URL tags without visiting destinations. The browser SHALL receive only the diagnostic projection. No API failures, unknown creatives, unpublished settings, or incomplete exports SHALL modify payment attribution. No integration may change advertising, customer or order data.
+
+#### Scenario: Incomplete or conflicting creative
+
+- **WHEN** an ad is missing, its links cannot be read, or its tags are inconsistent
+- **THEN** show an explicit unresolved, incomplete or conflict state. Preserve valid report rows and do not disclose raw URLs, cookies or credentials.
+
+#### Scenario: Restricted token
+
+- **WHEN** a token is missing, invalid or has excess scope
+- **THEN** avoid dependent calls and report the connection problem without a stale or simulated fallback.
+
+### Requirement: Read post buttons and reported archived ads
+
+The server SHALL include the top-level creative call-to-action link alongside existing destinations, remove duplicate URLs and inspect URL tags without navigating to them. Only unresolved IDs in the requested account's completed report MAY be checked with an additional bounded archive query. Identifiable archived creatives SHALL be marked in the link diagnostics. A failed archive lookup MUST NOT erase known results or imply that a URL lacks parameters.
+
+#### Scenario: A post only exposes its button
+
+- **WHEN** a post has no nested destination and exposes a website button or an external profile button
+- **THEN** inspect the website URL and its tracking tags or label the external destination separately without returning the URL to the browser.
+
+#### Scenario: A reported ad is absent from the ordinary listing
+
+- **WHEN** the account's archived listing returns the missing ad with the expected account, ID and archived status
+- **THEN** label it archived and check its destinations. If no reliable result is available, keep it unresolved and do not count it as missing parameters.
+
+### Requirement: Read sparse click-window action rows
+
+Meta reporting SHALL accept a requested 7-day click breakdown that omits a generic value. A website purchase action present in a report MUST include that report's own requested count. Breakdown fields SHALL NOT replace ad-set totals and SHALL NOT be used to attribute an individual order.
+
+#### Scenario: Sparse breakdown fields
+
+- **WHEN** a complete click report contains action rows with an explicit 7-day count and no generic value
+- **THEN** return the separately validated website click purchases alongside unchanged ad-set totals.
+
+#### Scenario: Missing requested field
+
+- **WHEN** a website purchase metric is present but lacks its requested count
+- **THEN** treat the affected report as unavailable. Preserve a valid primary report when only the secondary window fails.
+
+### Requirement: Read verified orders from the current management origin
+
+The local comparison utility SHALL authenticate only at the current HTTPS management origin, require a fresh session after cutover and only read verified order summaries after authentication. It MUST NOT forward an old session or follow redirects, persist passwords, substitute offline records or represent an unavailable connection as zero matched orders.
+
+#### Scenario: Management session expired
+
+- **WHEN** the authenticated order read fails
+- **THEN** mark the OFFY source unavailable, suppress OFFY comparisons and retain other successful sources independently.
+
+### Requirement: Prioritize paid website link checks
+
+The authenticated link panel SHALL match the selected report to current link findings by exact ad ID. It SHALL distinguish positive spend with observed incomplete or conflicting website tags from unverified, external and complete links. It SHALL show affected spend in report currency relative to all reported spend and allow focusing on paid items needing review, keeping archived items identified. It MUST NOT change order evidence, infer lost orders or fetch new data when filtering.
+
+#### Scenario: A report contains mixed destinations
+
+- **WHEN** there are paid ads with incomplete tags, unresolved links, duplicate names and archived ads alongside unpaid ads
+- **THEN** count each affected paid ad once by ID, order the review by spend, show unverified coverage separately and keep the full list accessible.
+
+#### Scenario: No trustworthy denominator
+
+- **WHEN** the report lacks positive spend, the report has not been confirmed or links could not be read
+- **THEN** do not present a percentage based on unavailable evidence. Preserve any independent diagnostics.
+
+### Requirement: Distinguish an explicit Meta API block
+
+The server SHALL recognize Graph errors with code 200 and subcode 5258005 as blocked access, separately from grant mismatch or a transport failure. It SHALL stop when the preflight cannot confirm the read-only grant, omit provider messages and keep independently verified subjects readable. The panel MUST NOT advise widening permissions or infer a blocked ad account or missing orders from this error.
+
+#### Scenario: Meta blocks the preflight after a successful previous report
+
+- **WHEN** the dedicated reader receives the explicit blocked response on scope or identity validation
+- **THEN** return a sanitized blocked status and no live report or links without fetching Insights. Retain the separate Shopify and OFFY results and make verification guidance visible.
+
+### Requirement: Diagnose CAPI at the sending role
+
+Authenticated diagnostics SHALL separate sender configuration from synchronized AddToCart receipts. A non-sending host SHALL NOT report its own disabled CAPI switch as storefront configuration. The read MUST NOT disclose credentials, identifiers or payloads in the summary, trigger delivery or change checkout and Purchase ownership.
+
+#### Scenario: Active remote sender evidence
+
+- **WHEN** the active split admin has caught up to the latest heartbeat within 60 seconds
+- **THEN** show a site-wide rolling 24-hour summary of non-test AddToCart events independent of report filters, distinguishing receipts, queued, failed and unconfigured events, and the latest receipt time
+- **AND** identify the storefront sender and distinguish receipt from deduplication and attribution
+
+#### Scenario: Uncertain or idle remote sender
+
+- **WHEN** synchronization is missing, stale, behind, from the future or inactive
+- **THEN** show unconfirmed status without inferring sender health from past receipts
+- **WHEN** current synchronization has no eligible events
+- **THEN** show no sample without inferring an outage or success
+
+#### Scenario: Local sender
+
+- **WHEN** the process owns CAPI delivery
+- **THEN** retain local configuration diagnostics and test-mode warnings
+
+#### Scenario: Local read-only verification
+
+- **WHEN** the local operator checks one Shanghai reporting day with the existing temporary OFFY session
+- **THEN** permit only a fixed authenticated diagnostics GET for that date with internal tests excluded, return only validated numeric receipt aggregates and the observation time, and withhold incomplete or inconsistent results
+
+### Requirement: Preserve valid zero-spend insights with omitted impressions
+
+For an otherwise valid Meta API report the comparison SHALL accept an omitted impressions field only when the row has explicit valid zero spend. The panel SHALL distinguish missing impressions from an explicit zero and label any partial subtotal with coverage. Independently validated spend, clicks, website purchases and link diagnostics SHALL remain available. The system MUST NOT infer a missing seven-day click breakdown or assign credit to an order from spend alone.
+
+#### Scenario: Inactive ads and later conversions
+
+- **WHEN** zero-spend rows omit impressions, including rows with valid conversion actions
+- **THEN** retain the rows and independent metrics, show missing impressions as unknown and show a known subtotal only for the rows that reported impressions
+
+#### Scenario: Invalid data stays unavailable
+
+- **WHEN** impressions are missing on a positive-spend row, explicitly malformed, or the primary report is incomplete
+- **THEN** keep that report unavailable without substituting zeros, cached rows or historical orders
+
+### Requirement: Order-led advertising workspace
+
+Authenticated operators opening the advertising route SHALL see ad performance first, with navigable order attribution, on-site analytics and tracking health. Performance and orders MUST share one applied Shanghai date range and read-only comparison, distinguish Meta website purchases, verified OFFY matches and Shopify money, and preserve the existing import and evidence tools. The approved interface MUST NOT bundle sample records or treat an unavailable source as zero.
+
+#### Scenario: Ad to order and back
+
+- **WHEN** a verified paid SiteLink checkout with consistent ad ID and a conflicting first and last visit order are reviewed
+- **THEN** only the eligible order contributes to the matching ad, both remain searchable, and the order detail explains source, linkage, payment, conflict and time-window limits with currencies and refunds separate
+
+#### Scenario: Missing inputs and quiet periods
+
+- **WHEN** a source fails, an operator changes dates, or a valid report has no spend
+- **THEN** show only current evidence, preserve independent sources and distinguish unavailable metrics, partial click reporting and known zero spend without changing dates silently
+
+### Requirement: Separate tracking and advertising facts
+
+A protected health view SHALL separate sender receipts, sync, reported Meta coverage and Shopify purchase ownership from ad matches. Meta quality reads MUST require existing read-only scope and configured pixel, accept only allowlisted aggregate fields via GET and fail independently. No diagnostics may resend events or interpret aggregate counts as per-order deduplication.
+
+#### Scenario: Meta quality is unavailable
+
+- **WHEN** the grant, pixel or aggregate response cannot be verified
+- **THEN** leave the affected indicators unknown without substituting sample numbers or breaking existing sender and receipt drilldowns
+
+### Requirement: Task-grouped admin navigation
+
+The shared admin navigation SHALL group available sections by task, keep the current page apparent on mobile and desktop, and omit internal ordinal numbers and footer accounting prose.
+
+#### Scenario: Different accounting modes
+
+- **WHEN** an operator opens an admin route in either supported accounting mode
+- **THEN** the appropriate routes remain reachable without exposing disabled sections, and the account and sign-out controls remain accessible

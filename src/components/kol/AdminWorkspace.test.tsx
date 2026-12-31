@@ -64,3 +64,11 @@ it("hosts About Us in the guarded workspace", async () => {
   render(<AdminWorkspace>{child}</AdminWorkspace>);
   expect(screen.getByRole("heading", { name: "about" })).toBeInTheDocument();
 });
+it("limits tolerance for browser-injected attributes to the admin body", async () => {
+  const layout = await AdminLayout({ children: null });
+  const body = layout.props.children;
+  expect(body.type).toBe("body");
+  expect(body.props.suppressHydrationWarning).toBe(true);
+  expect(layout.props.suppressHydrationWarning).toBeUndefined();
+  expect(body.props.children.props.suppressHydrationWarning).toBeUndefined();
+});

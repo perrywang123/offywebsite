@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cleanSource, internalMetaSource, metaPaidMedia, metaPaidSources } from "@/lib/meta/events";
+import { sourceOf, visitSchema } from "./paid-visit";
 import { adminRequest, shopifyAdminConfigured } from "../kol/shopify";
 
 const day = 86400000;
@@ -25,17 +25,6 @@ const orderSummary = z.object({
   name: z.string().min(1).max(100),
   createdAt: z.iso.datetime({ offset: true }),
   test: z.boolean(),
-});
-const visitSchema = z.object({
-  occurredAt: z.iso.datetime({ offset: true }),
-  landingPage: z.string().max(8192).nullish(),
-  utmParameters: z
-    .object({
-      source: z.string().nullish(),
-      medium: z.string().nullish(),
-      content: z.string().nullish(),
-    })
-    .nullish(),
 });
 const journeySchema = z.object({
   ready: z.boolean(),
@@ -83,35 +72,6 @@ const boundedFetch: typeof fetch = (input, init) =>
     signal: AbortSignal.any([AbortSignal.timeout(5000), ...(init?.signal ? [init.signal] : [])]),
   });
 
-function observeVisit(visit: z.infer<typeof visitSchema>) {
-  let params = new URLSearchParams();
-  if (visit.landingPage) {
-    const url = URL.parse(visit.landingPage);
-    if (url && ["https:", "http:"].includes(url.protocol)) params = url.searchParams;
-  }
-  for (const [key, value] of [
-    ["utm_source", visit.utmParameters?.source],
-    ["utm_medium", visit.utmParameters?.medium],
-    ["utm_content", visit.utmParameters?.content],
-  ] as const) {
-    if (value) params.set(key, value);
-  }
-  const source = cleanSource(params.toString());
-  const adId = params.getAll("ad_id");
-  // A generic ID from a different source isn't evidence of a Meta advertisement.
-  const platform = source.utm_source?.toLowerCase() ?? "";
-  const medium = source.utm_medium?.toLowerCase() ?? "";
-  const paid = metaPaidSources.includes(platform) && metaPaidMedia.includes(medium);
-  return {
-    internal: internalMetaSource(source),
-    hasMetaClick: params.getAll("fbclid").some((id) => /^[A-Za-z0-9_-]{1,300}$/.test(id)),
-    ad:
-      paid && source.ad_id && adId.length < 2
-        ? { id: source.ad_id, at: Date.parse(visit.occurredAt), source: platform, medium }
-        : null,
-  };
-}
-
 async function findOrderSummary(name: string) {
   const queryName = /^\d+$/.test(name) ? `#${name}` : name;
   const query = `name:"${queryName.replace(/[\\"():]/g, "\\$&")}"`;
@@ -139,18 +99,18 @@ function journeyEvidence(
     };
   const visits = [journey.firstVisit, ...journey.moments.nodes, journey.lastVisit]
     .filter((visit) => visit && "occurredAt" in visit && Date.parse(visit.occurredAt) <= placedAt)
-    .map((visit) => observeVisit(visit as z.infer<typeof visitSchema>));
+    .map((visit) => sourceOf(visit as z.infer<typeof visitSchema>));
   const ads = visits.flatMap((visit) => (visit.ad ? [visit.ad] : []));
   const ids = new Set(ads.map((ad) => ad.id));
   const state: JourneyStatus = journey.moments.pageInfo.hasNextPage
     ? "partial"
-    : ids.size > 1
+    : ids.size > 1 || visits.some((v) => v.conflict)
       ? "conflict"
       : "complete";
   return {
     internal: visits.some((visit) => visit.internal),
     journey: state,
-    hasMetaClick: visits.some((visit) => visit.hasMetaClick),
+    hasMetaClick: visits.some((visit) => visit.click),
     ad: state === "complete" ? (ads.sort((a, b) => b.at - a.at)[0] ?? null) : null,
   };
 }

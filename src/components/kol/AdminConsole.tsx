@@ -1,12 +1,13 @@
 "use client";
-import Link from "next/link";
+import { AdminNavigation, pageTitle } from "./AdminNavigation";
 import { CollabsWorkspace } from "./CollabsWorkspace";
+import { PublicationStatus } from "./PublicationStatus";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Snapshot } from "@/server/kol/snapshot";
 import type { Cooperation } from "@/server/kol/core";
 import type { Campaign } from "@/server/kol/codes";
 import { decimal } from "@/server/kol/money";
-import { MetaDiagnostics } from "./MetaDiagnostics";
+import { AdvertisingWorkspace } from "./AdvertisingWorkspace";
 import { CheckoutDiagnostics } from "./CheckoutDiagnostics";
 import { SeriesEditor } from "./SeriesEditor";
 import { ProductPriorityEditor } from "./ProductPriorityEditor";
@@ -37,26 +38,13 @@ type Filters = {
   to: string;
 };
 type Data = Snapshot & {
+  publicationTracking?: boolean;
   admin: { email: string };
   siteUrl: string;
   settlementsEnabled: boolean;
   accountingMode?: "offy" | "collabs";
 };
 type Partner = Snapshot["partners"][number];
-const nav = [
-  ["collabs", "00", "Collabs 核对"],
-  ["partners", "01", "合作达人"],
-  ["codes", "02", "优惠码管理"],
-  ["orders", "03", "订单佣金"],
-  ["settlements", "04", "月度结算"],
-  ["checkouts", "05", "结账诊断"],
-  ["meta", "06", "广告诊断"],
-  ["home-config", "07", "首页配置"],
-  ["product-priority", "08", "商品排序"],
-  ["series", "09", "系列管理"],
-  ["product-detail", "10", "详情页配置"],
-  ["about", "11", "About Us 配置"],
-] as const;
 const labels: Record<string, string> = {
   active: "合作中",
   scheduled: "未开始",
@@ -265,6 +253,7 @@ function Dialog({
     </dialog>
   );
 }
+const readPublication = () => api("publication");
 export function AdminConsole({ view }: { view: View }) {
   const [data, setData] = useState<Data | null>(null),
     [login, setLogin] = useState(false),
@@ -459,7 +448,7 @@ export function AdminConsole({ view }: { view: View }) {
       </main>
     );
   const name = (id: string | null) => data.partners.find((p) => p.id === id)?.name ?? "—";
-  const title = nav.find((n) => n[0] === view)!;
+
   const isAbout = view === "about";
   const isHomeConfig = view === "home-config";
   const isProductDetail = view === "product-detail";
@@ -537,58 +526,24 @@ export function AdminConsole({ view }: { view: View }) {
         if (button && !button.closest("dialog")) button.focus({ preventScroll: true });
       }}
     >
-      <aside className="sidebar">
-        <Link className="wordmark" href="/admin">
-          OFFY<span>PARTNER LEDGER</span>
-        </Link>
-        <p className="sidebar-label">品牌合作管理</p>
-        <nav aria-label="后台导航">
-          {nav
-            .filter(([key]) =>
-              data.accountingMode === "collabs"
-                ? [
-                    "collabs",
-                    "checkouts",
-                    "meta",
-                    "home-config",
-                    "product-priority",
-                    "series",
-                    "product-detail",
-                    "about",
-                  ].includes(key)
-                : key !== "collabs",
-            )
-            .map(([key, num, label]) => (
-              <Link
-                key={key}
-                href={`/admin/${key}`}
-                aria-current={view === key ? "page" : undefined}
-              >
-                <span>{num}</span>
-                {label}
-              </Link>
-            ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <p>
-            {data.accountingMode === "collabs" ? "Collabs 官方计佣" : "当次链接归因"}
-            <br />
-            {data.accountingMode === "collabs" ? "Offy 只读核对" : "Shopify 事实账本"}
-          </p>
-          <small>{data.admin.email}</small>
-          <button onClick={() => void operate("logout", {}, "已退出")}>退出登录 ↗</button>
-        </div>
-      </aside>
+      <AdminNavigation
+        current={showCollabs ? "collabs" : view}
+        collabs={data.accountingMode === "collabs"}
+        email={data.admin.email}
+        logout={() => void operate("logout", {}, "已退出")}
+      />
       <main className={isAbout ? "admin-main about-admin-main" : "admin-main"}>
-        {!isSeries && !isPriority && !isAbout && (
+        {data.publicationTracking &&
+          (isSeries || isPriority || isHomeConfig || isProductDetail || isAbout || showCollabs) && (
+            <PublicationStatus read={readPublication} />
+          )}
+        {!isSeries && !isPriority && !isAbout && view !== "meta" && (
           <header className="page-heading">
             <div>
               {!isHomeConfig && !isProductDetail && (
-                <p className="eyebrow">
-                  OFFY / COLLABORATIONS <span>{title[1]}</span>
-                </p>
+                <p className="eyebrow">OFFY / {pageTitle(showCollabs ? "collabs" : view).group}</p>
               )}
-              <h1>{showCollabs ? "Collabs 核对" : title[2]}</h1>
+              <h1>{showCollabs ? "Collabs 核对" : pageTitle(view).title}</h1>
               <p className="muted">
                 {showCollabs
                   ? "官方来源、报告快照和异常证据，在一处核对。"
@@ -598,15 +553,13 @@ export function AdminConsole({ view }: { view: View }) {
                       ? "代码在这里绑定，粉丝权益由 Shopify 执行。"
                       : view === "orders"
                         ? "只有可核验的当次链接成交，才进入佣金账本。"
-                        : view === "meta"
-                          ? "查看站内漏斗、CAPI 接收状态与广告来源。"
-                          : view === "checkouts"
-                            ? "从一次点击，到 Shopify 响应，每一步都有据可查。"
-                            : isHomeConfig
-                              ? "管理首屏轮播、活动横幅和 The Latest from OFFY。"
-                              : isProductDetail
-                                ? "管理商品详情页的规格图模块以及规格与运费说明段落。"
-                                : "先核对，再锁单；线下付款，账内留痕。"}
+                        : view === "checkouts"
+                          ? "从一次点击，到 Shopify 响应，每一步都有据可查。"
+                          : isHomeConfig
+                            ? "管理首屏轮播、活动横幅和 The Latest from OFFY。"
+                            : isProductDetail
+                              ? "管理商品详情页的规格图模块以及规格与运费说明段落。"
+                              : "先核对，再锁单；线下付款，账内留痕。"}
               </p>
             </div>
             <div className="header-actions">
@@ -634,12 +587,6 @@ export function AdminConsole({ view }: { view: View }) {
                   <span aria-hidden>↗</span>
                 </button>
               )}
-              <button
-                className="mobile-logout"
-                onClick={() => void operate("logout", {}, "已退出")}
-              >
-                退出登录
-              </button>
             </div>
           </header>
         )}
@@ -666,6 +613,7 @@ export function AdminConsole({ view }: { view: View }) {
           !isHomeConfig &&
           !isProductDetail &&
           !isAbout &&
+          view !== "meta" &&
           data.health.shopifyAdminConfigured === false && (
             <p className="message" role="status">
               未配置 Shopify Admin{" "}
@@ -679,7 +627,15 @@ export function AdminConsole({ view }: { view: View }) {
           <p className="message">尚未启用 Collabs 模式，原有合作记录继续保留。</p>
         )}
         {view === "checkouts" && <CheckoutDiagnostics />}
-        {view === "meta" && <MetaDiagnostics />}
+        {view === "meta" && (
+          <AdvertisingWorkspace
+            onConnection={() => {
+              setError("");
+              setShowHealth(true);
+              void loadConnection();
+            }}
+          />
+        )}
         {isHomeConfig && (
           <HomeContentEditor
             siteUrl={data.siteUrl}
@@ -1384,17 +1340,15 @@ export function AdminConsole({ view }: { view: View }) {
             </div>
           </>
         )}
-        {!isSeries && !isPriority && !isAbout && (
+        {!isSeries && !isPriority && !isAbout && view !== "meta" && (
           <footer className="admin-footer">
             <span>OFFY / 合作账簿</span>
             <span>
-              {data.accountingMode === "collabs" && view !== "checkouts" && view !== "meta"
+              {data.accountingMode === "collabs" && view !== "checkouts"
                 ? "Collabs 原生计佣 · 报表快照不代表实时余额"
                 : view === "checkouts"
                   ? "时间 Asia/Shanghai · 记录30天 · 原文7天"
-                  : view === "meta"
-                    ? "时间 Asia/Shanghai · 营销观察最多30天 · 广告归因以 Meta 为准"
-                    : "时间 Asia/Shanghai · 金额按交易币种 · 付款后冻结30天"}
+                  : "时间 Asia/Shanghai · 金额按交易币种 · 付款后冻结30天"}
             </span>
           </footer>
         )}

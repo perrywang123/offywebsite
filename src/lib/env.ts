@@ -10,6 +10,9 @@ const envSchema = z.object({
   META_PIXEL_ID: z.string().default(""),
   META_CAPI_ENABLED: z.enum(["true", "false"]).default("false"),
   META_CAPI_ACCESS_TOKEN: z.string().optional(),
+  META_AD_ACCOUNT_ID: z.string().optional(),
+  META_AD_SYSTEM_USER_ID: z.string().optional(),
+  META_ADS_READ_TOKEN: z.string().optional(),
   META_GRAPH_API_VERSION: z.string().default("v26.0"),
   META_CAPI_TEST_EVENT_CODE: z.string().optional(),
   META_CATALOG_IDS: z.string().default("{}"),
@@ -71,6 +74,8 @@ const envSchema = z.object({
   SHOPIFY_STOREFRONT_TOKEN: z.string().optional(),
   // Optional server-only Admin credentials; the application pair takes precedence.
   SHOPIFY_ADMIN_TOKEN: z.string().optional(),
+  OFFY_SPLIT_ADMIN: z.enum(["true", "false", "rollback"]).default("false"),
+  OFFY_RUNTIME_ROLE: z.enum(["combined", "storefront", "admin", "shadow"]).default("combined"),
   OFFY_GIFT_READER_SECRET: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().trim().min(32).optional(),

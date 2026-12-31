@@ -480,3 +480,56 @@ it("suggests an editable unique candidate after selecting a KOL for new-code cre
   fireEvent.click(screen.getByLabelText("关闭"));
   expect(screen.getByRole("button", { name: "生成新码并同步" })).toHaveFocus();
 });
+
+it("groups the active admin routes without legacy ordinals or commission copy", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("collabs")
+          ? { creators: [], reports: [], officialAdmin: "https://admin.shopify.com/" }
+          : { ...emptyState, accountingMode: "collabs" },
+      ),
+    ),
+  );
+  render(<AdminConsole view="collabs" />);
+  const nav = within(await screen.findByRole("navigation", { name: "后台导航" }));
+  for (const group of ["经营分析", "店铺内容", "商品管理"])
+    expect(nav.getByText(group)).toBeVisible();
+  expect(nav.getByRole("link", { name: "广告分析" })).toHaveAttribute("href", "/admin/meta");
+  expect(nav.getByRole("link", { name: "Collabs 核对" })).toHaveAttribute("aria-current", "page");
+  expect(nav.queryByText("合作达人")).toBeNull();
+  expect(nav.queryByText(/^\d\d$/)).toBeNull();
+  expect(document.querySelector(".sidebar")).not.toHaveTextContent(
+    /Collabs 官方计佣|Offy 只读核对/,
+  );
+});
+it("keeps the legacy cooperation menu and current page indication when Collabs is disabled", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ ...emptyState, accountingMode: "offy" })),
+  );
+  render(<AdminConsole view="partners" />);
+  const nav = within(await screen.findByRole("navigation", { name: "后台导航" }));
+  expect(nav.queryByText("Collabs 核对")).toBeNull();
+  expect(nav.getByRole("link", { name: "合作达人" })).toHaveAttribute("aria-current", "page");
+  for (const name of ["优惠码管理", "订单佣金", "月度结算", "商品排序", "系列管理"])
+    expect(nav.getByRole("link", { name })).toBeVisible();
+  const toggle = screen.getByRole("button", { name: "合作达人" });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: "退出登录" })).toBeVisible();
+});
+it("still warns about missing Shopify credentials in a normal admin session", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/state") ? emptyState : { rows: [], page: 1, pageSize: 25, total: 0 },
+      ),
+    ),
+  );
+  render(<AdminConsole view="checkouts" />);
+  expect(await screen.findByText(/未配置 Shopify Admin/)).toBeInTheDocument();
+  expect(await screen.findByText("暂无结账记录")).toBeInTheDocument();
+});

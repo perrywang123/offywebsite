@@ -43,3 +43,22 @@ describe("shared persisted diagnostic encryption key", () => {
     }
   });
 });
+
+it("the reconciliation reader must not initialize missing key material", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "offy-no-key-"));
+  try {
+    state.path = join(directory, "offy.db");
+    vi.resetModules();
+    const crypto = await import("./crypto");
+    expect(() => crypto.diagnosticKey({ readOnly: true })).toThrow("diagnostic_key_unavailable");
+    expect(() => statSync(join(directory, "checkout-diagnostics.key"))).toThrow();
+    const existing = crypto.diagnosticKey();
+    vi.resetModules();
+    expect((await import("./crypto")).diagnosticKey({ readOnly: true }).equals(existing)).toBe(
+      true,
+    );
+  } finally {
+    state.path = ":memory:";
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

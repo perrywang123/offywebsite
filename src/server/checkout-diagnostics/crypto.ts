@@ -4,14 +4,20 @@ import { dirname, join } from "node:path";
 import { env } from "@/lib/env";
 
 let cached: Buffer | undefined;
-export function diagnosticKey(): Buffer {
+export function diagnosticKey({ readOnly = false }: { readOnly?: boolean } = {}): Buffer {
   if (env.CHECKOUT_DIAGNOSTICS_KEY) return Buffer.from(env.CHECKOUT_DIAGNOSTICS_KEY, "hex");
   if (cached) return cached;
-  if (env.DATABASE_URL === ":memory:") return (cached = randomBytes(32));
+  if (env.DATABASE_URL === ":memory:") {
+    if (readOnly) throw Error("diagnostic_key_unavailable");
+    return (cached = randomBytes(32));
+  }
   const directory = dirname(env.DATABASE_URL),
     file = join(directory, "checkout-diagnostics.key");
-  mkdirSync(directory, { recursive: true });
+  if (!readOnly) mkdirSync(directory, { recursive: true });
   if (!existsSync(file)) {
+    if (readOnly) throw Error("diagnostic_key_unavailable");
+    if (env.OFFY_RUNTIME_ROLE && env.OFFY_RUNTIME_ROLE !== "combined")
+      throw Error("diagnostic_key_unavailable");
     const temporary = `${file}.${randomBytes(8).toString("hex")}.tmp`;
     try {
       writeFileSync(temporary, randomBytes(32).toString("hex"), { flag: "wx", mode: 0o600 });

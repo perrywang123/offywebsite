@@ -166,3 +166,21 @@ describe("Shopify order source", () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 });
+
+it("gives single-order review the same exact SiteLink and conflicting-ID rules", async () => {
+  const source = "facebook-SiteLink";
+  const item = { ...visit, utmParameters: { ...visit.utmParameters, source } };
+  request
+    .mockResolvedValueOnce(lookupResult([item]))
+    .mockResolvedValueOnce(
+      lookupResult([{ ...item, landingPage: visit.landingPage + "&ad_id=42" }]),
+    );
+  expect(await lookupShopifyOrderSource("#1181", orderId, false, now)).toMatchObject({
+    journey: "complete",
+    ad: { id: adId, source },
+  });
+  expect(await lookupShopifyOrderSource("#1181", orderId, false, now)).toMatchObject({
+    journey: "conflict",
+    ad: null,
+  });
+});

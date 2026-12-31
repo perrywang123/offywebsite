@@ -2,6 +2,53 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MetaDiagnostics } from "./MetaDiagnostics";
 afterEach(() => vi.unstubAllGlobals());
+const receipts = {
+  state: "synced",
+  syncedAt: Date.now(),
+  total: 5,
+  sent: 2,
+  pending: 1,
+  failed: 1,
+  unconfigured: 1,
+  unverified: 0,
+  lastReceiptAt: Date.now() - 10000,
+};
+function renderSender(sender: object) {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        config: { enabled: true, capi: null, sender, catalogCount: 41 },
+        total: 0,
+        rows: [],
+      }),
+    })
+    .mockResolvedValue({ ok: false });
+  vi.stubGlobal("fetch", fetcher);
+  render(<MetaDiagnostics />);
+}
+it("shows global receipt evidence without claiming deduplication and removes it after a failed refresh", async () => {
+  renderSender(receipts);
+  expect(await screen.findByText(/全站近 24 小时加购回执 2\/5/)).toBeVisible();
+  expect(screen.getByText(/1 待发送.*1 失败.*1 未配置/)).toBeVisible();
+  expect(screen.getByText(/回执不能证明.*去重/)).toBeVisible();
+  expect(screen.queryByText(/未启用或配置不全/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "刷新数据" }));
+  expect(await screen.findByText(/读取失败，发送状态待核实/)).toBeVisible();
+  expect(screen.queryByText(/加购回执 2\/5/)).not.toBeInTheDocument();
+});
+it.each([
+  [{ state: "unconfirmed" }, /主站同步待确认/],
+  [
+    { ...receipts, total: 0, sent: 0, failed: 0, unconfigured: 0, pending: 0, lastReceiptAt: null },
+    /暂无加购样本/,
+  ],
+])("does not report an outage for missing evidence", async (sender, expected) => {
+  renderSender(sender);
+  expect(await screen.findByText(expected)).toBeVisible();
+  expect(screen.queryByText(/未启用或配置不全/)).not.toBeInTheDocument();
+});
 it("distinguishes platform acceptance from purchase attribution and handles an empty list", async () => {
   const fetcher = vi.fn().mockResolvedValue({
     ok: true,
@@ -23,6 +70,7 @@ it("distinguishes platform acceptance from purchase attribution and handles an e
   expect(screen.getByText(/不代表 Meta 最终归因/)).toBeVisible();
   expect(screen.getByText(/来源为最后记录的有效标签/)).toBeVisible();
   expect(screen.getByText(/Purchase 由 Shopify/)).toBeVisible();
+  expect(screen.getByText(/CAPI：未启用或配置不全/)).toBeVisible();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 it("excludes internal tests by default and only includes them after an explicit selection", async () => {
@@ -214,3 +262,69 @@ it("warns operators before interpreting a truncated period and separates global 
   expect(screen.getByText("2026-10-10")).toBeVisible();
   expect(screen.getByText("132")).toBeVisible();
 });
+
+it.each([true, false])(
+  "opens AddToCart transport details without mistaking an old event for a failure (new=%s)",
+  async (hasReceipt) => {
+    const id = "5729d6d1-e908-4514-bed9-c21af4eeb4ed";
+    const at = Date.parse("2026-12-26T16:00:00Z");
+    const delivery = hasReceipt
+      ? {
+          ingestedAt: at + 10,
+          attempts: [
+            {
+              attempt: 1,
+              traceId: "Aq_AdminMock_123456",
+              received: 1,
+              outcome: "accepted",
+              httpStatus: 200,
+              startedAt: at + 5000,
+              elapsedMs: 100,
+              mode: "live",
+              pixelId: "123456",
+              version: "v26.0",
+              messageCount: 1,
+              categories: ["deduplication"],
+              signals: { agent: true, externalId: true, ip: false, fbp: true, fbc: false },
+            },
+          ],
+        }
+      : null;
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("/trace/")
+          ? { selectedId: id, delivery, events: [], checkouts: [], orders: [] }
+          : {
+              config: { enabled: true, capi: true },
+              total: 1,
+              rows: [
+                {
+                  id,
+                  name: "AddToCart",
+                  status: "sent",
+                  createdAt: at,
+                  sentAt: at + 5100,
+                  pagePath: "/cart",
+                  source: {},
+                  data: {},
+                  attempts: 1,
+                  pixelAttempted: true,
+                },
+              ],
+            },
+    }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<MetaDiagnostics />);
+    fireEvent.click(await screen.findByRole("button", { name: /查看加购事件/ }));
+    if (hasReceipt) {
+      expect(await screen.findByText("Aq_AdminMock_123456")).toBeInTheDocument();
+      expect(screen.getByText(/HTTP 200/)).toHaveTextContent(/接收 1/);
+      expect(screen.getByText(/去重标识/)).toBeInTheDocument();
+      expect(screen.getByText(/不代表.*配对/)).toBeInTheDocument();
+    } else {
+      expect(await screen.findByText(/没有保存逐次发送明细/)).toBeInTheDocument();
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },
+);

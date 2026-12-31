@@ -8,6 +8,7 @@ import {
   recordedAdId,
   type EvidenceFilter,
 } from "./filters";
+import { readDelivery } from "./delivery-diagnostics";
 import { normalizeMetaSource } from "@/lib/meta/events";
 export function evidenceOverview(db: Db, filter: EvidenceFilter, now = Date.now()) {
   const where = evidenceWhere(filter, now);
@@ -134,6 +135,7 @@ export function traceEvidence(
   const ids = events.flatMap((e) => (e.attemptId ? [e.attemptId] : []));
   return {
     selectedId: id,
+    delivery: selected.name === "AddToCart" ? readDelivery(selected.dataJson) : null,
     events,
     truncated: rows.length > 50,
     checkouts: ids.length

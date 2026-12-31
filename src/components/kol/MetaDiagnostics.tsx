@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { listMetaEvents } from "@/server/meta/store";
 import type { evidenceOverview, traceEvidence } from "@/server/meta/evidence";
 import { buildMetaLink, metaUrlParameters } from "@/lib/meta/links";
+import { MetaDeliveryDetails } from "./MetaDeliveryDetails";
+import { AdHealth } from "./AdHealth";
 import { MetaAnalyticsCharts } from "./MetaAnalyticsCharts";
 import {
   MetaOrderReconciliation,
@@ -11,6 +13,7 @@ import {
   orderStatusLabel,
 } from "./MetaOrderReconciliation";
 import type { readRetention } from "@/server/meta/retention";
+import type { readRemoteSender } from "@/server/meta/sender";
 import type { MetaAnalyticsData } from "@/server/meta/analytics";
 import type { AnalyticsStage } from "@/lib/meta/analytics";
 import { decimal } from "@/server/kol/money";
@@ -21,7 +24,8 @@ type Evidence = ReturnType<typeof listMetaEvents> & {
   config: {
     enabled: boolean;
     pixelId: string;
-    capi: boolean;
+    capi: boolean | null;
+    sender?: ReturnType<typeof readRemoteSender>;
     catalogCount: number;
     simulation?: boolean;
     testMode: boolean;
@@ -30,6 +34,33 @@ type Evidence = ReturnType<typeof listMetaEvents> & {
   };
 };
 type Trace = NonNullable<ReturnType<typeof traceEvidence>>;
+function CapiStatus({ config, error }: { config: Evidence["config"]; error: boolean }) {
+  const { capi, sender } = config;
+  if (error) return <strong>CAPI：读取失败，发送状态待核实</strong>;
+  if (!sender && typeof capi === "boolean")
+    return <span>CAPI：{capi ? "配置齐备" : "未启用或配置不全"}</span>;
+  if (!sender || sender.state === "unconfirmed")
+    return <strong>CAPI：主站同步待确认，发送状态未知</strong>;
+  const issues = [
+    sender.pending && `${sender.pending} 待发送或重试`,
+    sender.failed && `${sender.failed} 失败`,
+    sender.unconfigured && `${sender.unconfigured} 未配置`,
+    sender.unverified && `${sender.unverified} 回执待核实`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <>
+      <span>
+        CAPI 由主站发送 · 全站近 24 小时
+        {sender.total ? `加购回执 ${sender.sent}/${sender.total}` : "暂无加购样本"}
+      </span>
+      {issues && <strong>{issues}</strong>}
+      {sender.lastReceiptAt && <span>最近回执 {time(sender.lastReceiptAt)}</span>}
+      <span>同步至 {time(sender.syncedAt)}（上海时间）</span>
+    </>
+  );
+}
 const names: Record<string, string> = {
   PageView: "页面浏览",
   ViewContent: "商品浏览",
@@ -39,7 +70,7 @@ const names: Record<string, string> = {
 };
 const labels: Record<string, string> = {
   observed: "已记录观察",
-  unconfigured: "CAPI 未启用或未配置",
+  unconfigured: "记录时未配置 CAPI",
   pending: "等待发送／重试",
   sending: "发送中",
   sent: "CAPI 已接收",
@@ -243,7 +274,10 @@ function EvidenceDialog({ onClose, children }: { onClose: () => void; children: 
     </dialog>
   );
 }
-export function MetaDiagnostics() {
+export function MetaDiagnostics({
+  view,
+  children,
+}: { view?: "funnel" | "health"; children?: React.ReactNode } = {}) {
   const [data, setData] = useState<Evidence>();
   const [scope, setScope] = useState(initialScope);
   const [draft, setDraft] = useState(scope);
@@ -325,6 +359,7 @@ export function MetaDiagnostics() {
     };
   }, [load, cancelRequests]);
   useEffect(() => {
+    if (view) return;
     let wide = window.innerWidth > 640;
     if (scopePanel.current) scopePanel.current.open = wide;
     const resize = () => {
@@ -334,7 +369,7 @@ export function MetaDiagnostics() {
     };
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, []);
+  }, [view]);
   function applyScope(next = draft) {
     if (
       !next.from ||
@@ -400,19 +435,29 @@ export function MetaDiagnostics() {
     analytics = data?.analytics;
   return (
     <section className="meta-dashboard" aria-label="Meta 广告诊断" aria-busy={loading}>
+      {view === "health" && <AdHealth sender={data?.config.sender} failed={!!error} />}
+      {children}
       <div className="section-line">
         <div>
-          <h2>广告来源与订单核对</h2>
+          <h2>
+            {view === "health"
+              ? "发送与事件记录"
+              : view === "funnel"
+                ? "站内转化"
+                : "广告来源与订单核对"}
+          </h2>
           <p className="muted">
-            站内趋势、观察漏斗与 Shopify
-            订单证据。来源为最后记录的有效标签，不能证明后续点击属于该广告；不代表 Meta
-            最终归因或佣金。
+            {view === "health"
+              ? "下方可按日期和广告筛选站内记录。"
+              : "来源为最后记录的有效标签，不代表 Meta 最终归因。立即购买可跳过加购，结账准备表示取得收银台链接。"}
           </p>
         </div>
         <div className="toolbar-actions">
-          <button type="button" className="primary" onClick={showOrders}>
-            查订单来源
-          </button>
+          {!view && (
+            <button type="button" className="primary" onClick={showOrders}>
+              查订单来源
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -430,11 +475,12 @@ export function MetaDiagnostics() {
           {error}
         </p>
       )}
-      {data && (
-        <>
+      {data && view !== "funnel" && (
+        <details open={!view} className="meta-evidence-section">
+          <summary>Pixel 与 CAPI 发送详情</summary>
           <div className="meta-connection-strip">
             <span>Pixel：{data.config.enabled ? data.config.pixelId : "未启用"}</span>
-            <span>CAPI：{data.config.capi ? "配置齐备" : "未启用或配置不全"}</span>
+            <CapiStatus config={data.config} error={!!error} />
             <span>目录映射：{data.config.catalogCount} 项</span>
             {data.config.simulation ? (
               <strong>本地模拟验收（非真实 Meta）</strong>
@@ -443,7 +489,8 @@ export function MetaDiagnostics() {
             ) : null}
           </div>
           <p className="meta-owner-caption">
-            Purchase 由 Shopify 官方集成负责；InitiateCheckout 同样由官方上报，Offy
+            {data.config.sender && "全站回执不随下方筛选变化。回执不能证明双端去重或广告归因成功。"}
+            Purchase 由 Shopify 官方集成上报，InitiateCheckout 也由该集成负责。OFFY
             的结账准备仅在本地记录。{" "}
             <a
               href="https://eventsmanager.facebook.com/events_manager2/list/pixel/1120625754196383/overview?business_id=837128189448656"
@@ -461,9 +508,9 @@ export function MetaDiagnostics() {
               广告效果 / 最终归因 ↗
             </a>
           </p>
-        </>
+        </details>
       )}
-      <details open ref={scopePanel} className="meta-global-panel">
+      <details open={!view} ref={scopePanel} className="meta-global-panel">
         <summary>
           筛选范围{" "}
           <strong>
@@ -568,7 +615,7 @@ export function MetaDiagnostics() {
             : "读取失败，保留上次快照；请刷新后再核对。"}
         </p>
       )}
-      {analytics && (
+      {analytics && view !== "health" && (
         <>
           <p className="meta-filter-note">
             当前图表：
@@ -595,28 +642,31 @@ export function MetaDiagnostics() {
           />
         </>
       )}
-      <div className="meta-evidence-heading">
-        <div>
-          <h3>继续核对原始证据</h3>
-          <p className="muted">查看事件、结账与订单记录，定位具体异常。</p>
+
+      {!view && (
+        <div className="meta-evidence-heading">
+          <div>
+            <h3>继续核对原始证据</h3>
+            <p className="muted">查看事件、结账与订单记录，定位具体异常。</p>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                if (detailsPanel.current) {
+                  detailsPanel.current.open = true;
+                  detailsPanel.current.scrollIntoView?.({ block: "start" });
+                }
+              }}
+            >
+              查看事件明细 ↓
+            </button>
+            <button type="button" onClick={showOrders}>
+              查看订单证据 ↓
+            </button>
+          </div>
         </div>
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              if (detailsPanel.current) {
-                detailsPanel.current.open = true;
-                detailsPanel.current.scrollIntoView?.({ block: "start" });
-              }
-            }}
-          >
-            查看事件明细 ↓
-          </button>
-          <button type="button" onClick={showOrders}>
-            查看订单证据 ↓
-          </button>
-        </div>
-      </div>
+      )}
       <details
         className="meta-evidence-section"
         ref={ordersPanel}
@@ -644,8 +694,10 @@ export function MetaDiagnostics() {
         )}
         {ordersOpened && <MetaOrderReconciliation scope={scope} revision={ordersRevision} />}
       </details>
-      {data && <SourceHelper origin={data.config.siteUrl ?? "https://isoffy.com"} />}
-      <details className="meta-evidence-section" ref={detailsPanel} open>
+      {view !== "funnel" && data && (
+        <SourceHelper origin={data.config.siteUrl ?? "https://isoffy.com"} />
+      )}
+      <details className="meta-evidence-section" ref={detailsPanel} open={!view}>
         <summary>事件明细</summary>
         <p className="meta-filter-note">
           以下筛选仅作用于事件明细，不改变上方趋势和漏斗。旧版结账事件只保留历史证据。
@@ -807,6 +859,12 @@ export function MetaDiagnostics() {
               <dd>
                 {selected.attempts} 次{selected.lastError ? ` · ${selected.lastError}` : ""}
               </dd>
+              {selected.name === "AddToCart" && selected.sentAt != null && (
+                <>
+                  <dt>主站收到回执</dt>
+                  <dd>{time(selected.sentAt)}（上海时间）</dd>
+                </>
+              )}
               <dt>事件编号</dt>
               <dd>{selected.id}</dd>
               <dt>结账诊断</dt>
@@ -820,6 +878,13 @@ export function MetaDiagnostics() {
                 )}
               </dd>
             </dl>
+            {selected.name === "AddToCart" && trace?.selectedId === selected.id && (
+              <MetaDeliveryDetails
+                delivery={trace.delivery}
+                createdAt={selected.createdAt}
+                attempts={selected.attempts}
+              />
+            )}
           </article>
           {tracing && <p role="status">正在读取浏览 → 结账 → 订单…</p>}
           {traceError && (

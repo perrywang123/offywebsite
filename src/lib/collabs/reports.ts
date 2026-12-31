@@ -44,9 +44,14 @@ export type ReportRow = {
   reference: string | null;
 };
 export type ReportTotal = Pick<ReportRow, "currency" | (typeof amountFields)[number]>;
-export function parseCsv(source: string): { headers: string[]; rows: string[][] } {
+export function parseCsv(
+  source: string,
+  mode: "report" | "ad-config" = "report",
+): { headers: string[]; rows: string[][] } {
   if (new TextEncoder().encode(source).length > 2_097_152) throw new Error("report_too_large");
   const text = source.replace(/^\uFEFF/, "");
+  const maxColumns = mode === "ad-config" ? 1024 : 100;
+  const separator = mode === "ad-config" && text.split(/\r?\n/, 1)[0].includes("\t") ? "\t" : ",";
   const records: string[][] = [];
   let row: string[] = [],
     cell = "",
@@ -73,7 +78,7 @@ export function parseCsv(source: string): { headers: string[]; rows: string[][] 
         quoted = false;
         closed = true;
       } else cell += c;
-    } else if (c === ",") endCell();
+    } else if (c === separator) endCell();
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       endRow();
@@ -82,14 +87,14 @@ export function parseCsv(source: string): { headers: string[]; rows: string[][] 
       if (cell) throw new Error("invalid_csv");
       quoted = true;
     } else cell += c;
-    if (cell.length > 20_000 || row.length > 100) throw new Error("invalid_csv");
+    if (cell.length > 20_000 || row.length > maxColumns) throw new Error("invalid_csv");
   }
   if (quoted) throw new Error("invalid_csv");
   if (cell || row.length || closed) endRow();
   const headers = records.shift() || [];
   if (
     !headers.length ||
-    headers.length > 100 ||
+    headers.length > maxColumns ||
     headers.some((h) => !h.trim()) ||
     new Set(headers).size !== headers.length ||
     !records.length ||

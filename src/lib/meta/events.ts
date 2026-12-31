@@ -31,9 +31,34 @@ export const sourceSchema = z
   })
   .strict();
 export type MetaSource = z.infer<typeof sourceSchema>;
-export const metaPaidSources = ["meta", "facebook", "instagram", "fb", "ig"];
+export const facebookSiteLink = "facebook-sitelink";
+export const metaPaidSources = ["meta", "facebook", "instagram", "fb", "ig", facebookSiteLink];
 export const metaPaidMedia = ["paid_social", "paid"];
 export const metaIdPattern = /^\d{1,30}$/;
+// A tag identifies a candidate. It cannot by itself prove an ad click or credit an order.
+export function paidTag(s: MetaSource) {
+  const paid =
+    metaPaidSources.includes(s.utm_source?.toLowerCase() ?? "") &&
+    metaPaidMedia.includes(s.utm_medium?.toLowerCase() ?? "");
+  const ids = new Set(
+    [s.ad_id, s.utm_content].filter((v): v is string => !!v && metaIdPattern.test(v)),
+  );
+  const conflict = paid && ids.size > 1;
+  return { id: paid && !conflict ? ([...ids][0] ?? null) : null, conflict };
+}
+const paidTouch = z.strictObject({
+  id: z.string().regex(metaIdPattern),
+  at: z.number().int().positive(),
+});
+export const paidClicksSchema = z
+  .strictObject({
+    first: paidTouch,
+    last: paidTouch,
+    ambiguous: z.literal(true).optional(),
+  })
+  .refine(({ first, last }) => first.at <= last.at);
+export type PaidClicks = z.infer<typeof paidClicksSchema>;
+
 /** Keep ads and campaign IDs as strings to preserve their full precision. */
 export function normalizeMetaSource(source: MetaSource): MetaSource {
   const result = { ...source };
